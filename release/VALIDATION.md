@@ -10,7 +10,10 @@
   syncing before Steam shut down. FPS capture was off for this launch.
 - Simulated launcher tests covered an already-signed-in Steam client.
   The local playtest covered a cold start. A live run with Steam already
-  open and a first launch of the GitHub download remain unverified.
+  open and gameplay launched from the downloaded notarized app remain unverified.
+- The published DMG was downloaded from GitHub and checked against its
+  SHA-256 file. Its stapled Apple ticket validated, and Gatekeeper accepted
+  the DMG. Gatekeeper also accepted the app mounted from the verified DMG.
 
 ## Mach9 performance and compatibility
 

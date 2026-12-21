@@ -36,5 +36,14 @@ against its file checksum manifest and uses its installer payload.
 mac-app/build.sh /path/to/xcom-mac-fix-0.7.0 /path/to/new-build-directory
 ```
 
-The output contains the ad hoc signed app and a Swift build cache. Package
-the app with an Applications alias for a DMG.
+The default build creates an ad hoc signed app for local testing. For a
+distribution build, set `XCOM_SIGN_IDENTITY` to a Developer ID Application
+identity from `security find-identity -v -p codesigning`. This signs the app
+and FPS helper with hardened runtime and updates the helper checksum in the
+bundled installer. Both builds produce a Swift build cache alongside the app.
+
+For distribution, package the signed app and an Applications shortcut in a
+read-only UDZO DMG. Sign the DMG with the same Developer ID, submit it with
+`notarytool`, and staple the ticket after Apple accepts it. Generate the
+SHA-256 checksum after stapling. See
+[Apple’s distribution guide](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution).

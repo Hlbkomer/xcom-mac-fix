@@ -3,6 +3,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 if [ "$#" -ne 2 ]; then printf 'Usage: %s <extracted release directory> <new output directory>\n' "$0" >&2; exit 2; fi
+identity="${XCOM_SIGN_IDENTITY:--}"
 source="$(cd "$1" && pwd -P)"
 (cd "$source" && /usr/bin/shasum -a 256 -c SHA256SUMS >/dev/null)
 version="$(sed -n 's/^VERSION="\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)"$/\1/p' "$source/installer/install.sh")"
@@ -47,6 +48,18 @@ PLIST
   -module-cache-path "$out/.swift-cache" "$here/XCOMMacFix.swift" -o "$contents/MacOS/XCOMMacFix"
 /usr/bin/plutil -lint "$contents/Info.plist"
 /usr/bin/xattr -d com.apple.FinderInfo "$app" 2>/dev/null || true
-/usr/bin/codesign --force --sign - "$app"
+sign_flags=(--force --sign "$identity")
+if [ "$identity" != - ]; then
+  sign_flags+=(--timestamp --options runtime)
+  installer="$contents/Resources/installer"
+  fpsbar="$installer/mach9/bin/fpsbar"
+  /usr/bin/codesign "${sign_flags[@]}" "$fpsbar"
+  /usr/bin/codesign --verify --strict "$fpsbar"
+  # The installer verifies the bundled helper by hash, including its signature.
+  fpsbar_sha="$(/usr/bin/shasum -a 256 < "$fpsbar")"
+  /usr/bin/sed -i '' "s/^FPSBAR_SHA=[[:xdigit:]]\{64\}$/FPSBAR_SHA=${fpsbar_sha%% *}/" "$installer/install.sh"
+  /usr/bin/grep -qx "FPSBAR_SHA=${fpsbar_sha%% *}" "$installer/install.sh"
+fi
+/usr/bin/codesign "${sign_flags[@]}" "$app"
 /usr/bin/codesign --verify --deep --strict "$app"
 printf '%s\n' "$app"
