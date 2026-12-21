@@ -25,11 +25,11 @@ Windows Steam client, then install XCOM: Enemy Unknown with Enemy Within to
 Steam's default library. Open the shortcut again when installation finishes.
 The launcher selects Enemy Within. [Install, migrate saves and troubleshoot](installer/README.md).
 
-On an M1 Max with macOS 27.3, the Mach9 setup ran XCOM at **1728×1117 fullscreen**
-and completed tactical tests with the default Apple adapter. The FPS box and
-CSV capture were also verified in fullscreen. One matched-save comparison at
-1312×848 windowed recorded **106.1 FPS median on Mach9 versus 51.6 on the previous
-Wine/Metal setup**. That is one minute per complete setup and covers one scene.
+On an M1 Max with macOS 27.3, a 1728×1117 fullscreen play session on a 60 Hz
+display recorded **59.9 FPS median and 55.3 average** over about 23 minutes of
+samples after warm-up. It included tactical missions, headquarters and loading.
+A separate one-minute, same-save comparison at 1312×848 windowed recorded
+**106.1 FPS median on Mach9 versus 51.6 on the previous Wine/Metal setup**.
 See [validation and limits](release/VALIDATION.md).
 
 The FPS box and session CSV are opt-in. Pass `--hud` for both or `--fps` for

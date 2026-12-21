@@ -16,11 +16,16 @@ Steam, and install the game in the default library. Open the shortcut again to
 play. Launch with `--hud` to show FPS and write a session CSV, or `--fps` for
 CSV only. Existing installations and local saves can be kept as a fallback.
 
-**Tested** — M1 Max on macOS 27.3, including 1728×1117 fullscreen and tactical
-play with the default Apple adapter. A same-save, one-minute comparison at
-1312×848 measured 106.1 FPS median on Mach9 and 51.6 on the prior Wine/Metal
-setup. That measures the complete setups in one scene. Broader hardware and
-campaign coverage are pending.
+**Tested** — M1 Max on macOS 27.3 with the default Apple adapter. At
+1728×1117 fullscreen on a 60 Hz display, a normal play session recorded
+**59.9 FPS median and 55.3 FPS average** across 23 minutes and 15 seconds of
+samples after the first minute. The session included tactical missions,
+headquarters and loading, and ended cleanly.
+
+A separate one-minute, same-save comparison at 1312×848 windowed recorded
+**106.1 FPS median on Mach9 versus 51.6 on the prior Wine/Metal setup**. That
+comparison measures both complete setups in one tactical scene. Broader
+hardware and campaign coverage are pending.
 
 Thanks to athei and the Mach9, Wine, FEX, Wine Mono and mtld3d contributors.
 The upstream stride fix landed in [mtld3d #1063](https://github.com/athei/mtld3d/pull/1063).
