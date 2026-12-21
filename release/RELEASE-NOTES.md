@@ -1,44 +1,26 @@
-# XCOM Mac Fix 0.5.2 — security hardening prerelease
+# XCOM Mac Fix 0.6.0 — Mach9 prerelease
 
-Use this release instead of 0.5.1. The game runtime and graphics DLL are unchanged.
+XCOM: Enemy Within now runs on Mach9's ARM64 Wine engine and its bundled
+mtld3d v0.19.1. The installer drops Rosetta, x87sidecar and our custom D3D9 DLL
+rebuild. The fix for fog and movement overlays comes from upstream mtld3d.
+The installer sets up Wine Mono and Windows Steam in a new prefix.
 
-- Replace predictable DLL/script staging names with securely created temporary files.
-- Refuse symlink destinations and parent components for these writes, backups,
-  manifests and downloads, including a DLL symlink with an otherwise valid checksum.
-- Resolve install directories before use; reject ambiguous and protected paths.
-  Free-mode uninstall requires a matching directory in its manifest.
-- Restrict manifest-based launcher deletion to the two expected launchers.
-- Restrict downloads and redirects to HTTPS; pin the CI checkout action commit
-  and disable persistence of checkout credentials.
-- Document debugging entitlements, quarantine handling and upstream trust limits
-  in SECURITY.md. Eighteen offline regression tests pass locally.
+**Requirements** — Apple Silicon, macOS 27 or later and a Steam copy of XCOM:
+Enemy Unknown with Enemy Within. Allow about 25 GB free for the game and runtime.
+For older macOS, the [v0.5.2 Rosetta prerelease](https://github.com/Hlbkomer/xcom-mac-fix/releases/tag/v0.5.2)
+remains available as a separate download.
 
-These changes address local filesystem and accidental deletion risks. They do not
-make Wine a sandbox or claim to protect against another process running with the
-same account's privileges. Install into a dedicated directory you control. An old
-installation using an alias path may need its manifest reviewed before uninstall;
-the installer refuses a mismatched manifest rather than guessing.
+**Install** — Verify the zip checksum, extract it, then run `./install.sh` in
+`installer/`. Open **XCOM Enemy Within (Mach9).command**, sign in to Windows
+Steam, and install the game in the default library. Open the shortcut again to
+play. Launch with `--hud` to show FPS and write a session CSV, or `--fps` for
+CSV only. Existing installations and local saves can be kept as a fallback.
 
-## Existing runtime changes and validation limits
+**Tested** — M1 Max on macOS 27.3, including 1728×1117 fullscreen and tactical
+play with the default Apple adapter. A same-save, one-minute comparison at
+1312×848 measured 106.1 FPS median on Mach9 and 51.6 on the prior Wine/Metal
+setup. That measures the complete setups in one scene. Broader hardware and
+campaign coverage are pending.
 
-
-This release packages the graphics fix used by the working XCOM: Enemy Within
-setup on an M1 Max. Metal remains the default; `--renderer=gl` selects OpenGL.
-
-- Include a clean rebuild of the modified mtld3d short-stride DLL with its zlib licence, source
-  reference and patch. Fresh installs now receive the fog-of-war/move-highlight fix.
-- Verify the actual DLL on each install, preserve the previous DLL as a backup,
-  and repair an outdated copy even when a runtime version stamp is present.
-- Refuse runtime updates while the target Wine session is running.
-- Reject missing helper binaries during preflight.
-- Correct the Wine minimum to macOS 15 and update outdated renderer instructions.
-
-The game remains a 32-bit Windows executable running through Rosetta. A native
-ARM Wine experiment is separate and is not included or claimed to work.
-
-Gameplay evidence is limited to one M1 Max on macOS 27. The reported ~160 FPS
-Metal versus ~65 FPS OpenGL comparison is a main-menu measurement, not a mission
-benchmark. A clean install on a second account/Mac and a controlled tactical
-benchmark are still needed before claiming broad compatibility.
-
-See `VALIDATION.md` for checks performed on this candidate.
+Thanks to athei and the Mach9, Wine, FEX, Wine Mono and mtld3d contributors.
+The upstream stride fix landed in [mtld3d #1063](https://github.com/athei/mtld3d/pull/1063).

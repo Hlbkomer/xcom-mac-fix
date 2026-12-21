@@ -20,6 +20,7 @@
 //         -framework AppKit -framework CoreGraphics -o fpsbar fpsbar.m
 #import <AppKit/AppKit.h>
 #include <errno.h>
+#include <math.h>
 #include <signal.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -59,7 +60,7 @@ static void handleLine(const char *s, size_t n) {
   if (!a) return;
   char *e = NULL;
   double v = strtod(a + 9, &e);
-  if (!e || e == a + 9 || e + 3 > s + n || strncmp(e, "fps", 3) != 0 || v < 0 || v >= 100000) return;
+  if (!e || e == a + 9 || e + 3 > s + n || strncmp(e, "fps", 3) != 0 || !isfinite(v) || v < 0 || v >= 100000) return;
   char src[64] = "";
   const char *t = memmem(s, (size_t)(a - s), ":fps:", 5);
   if (t) {

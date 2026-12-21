@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,6 +36,13 @@ def main():
     parser.add_argument('--export-dir', type=Path, help='Create a new public-only source directory')
     args = parser.parse_args()
     files = public_files()  # validate everything before writing output
+    version = re.search(r'^VERSION="([^"]+)"', (ROOT / 'installer/install.sh').read_text(), re.M)[1]
+    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
+        raise SystemExit('Invalid release version')
+    prefix = f'xcom-mac-fix-{version}'
+    out = ROOT / 'release' / f'{prefix}.zip'
+    if out.exists() or out.is_symlink():
+        raise SystemExit(f'Archive already exists: {out.name}; use a fresh checkout or a new version')
     if args.export_dir:
         args.export_dir.mkdir(parents=True, exist_ok=False)
         for name, source, data in files:
@@ -42,11 +50,10 @@ def main():
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
         print(f'Exported {len(files)} reviewed public files')
-    version = re.search(r'^VERSION="([^"]+)"', (ROOT / 'installer/install.sh').read_text(), re.M)[1]
-    prefix = f'xcom-mac-fix-{version}'
-    out = ROOT / 'release' / f'{prefix}.zip'
     out.parent.mkdir(exist_ok=True)
-    temporary = out.with_suffix('.zip.tmp')
+    staging = tempfile.NamedTemporaryFile(prefix='.xcom-package-', suffix='.zip', dir=out.parent, delete=False)
+    temporary = Path(staging.name)
+    staging.close()
     checksums = []
     with zipfile.ZipFile(temporary, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for name, path, data in files:

@@ -4,14 +4,14 @@ permissions:
   contents: read
 jobs:
   offline-checks:
-    runs-on: macos-latest
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Installer regressions
-        run: python3 -m unittest discover -s tests -v
       - name: Build public archive
         run: python3 tools/package-release.py
       - name: Verify archive
         run: python3 tools/verify-release.py
+      - name: Installer regressions
+        run: python3 -m unittest discover -s tests -v

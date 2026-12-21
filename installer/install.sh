@@ -1,256 +1,135 @@
 #!/bin/bash
-# xcom-mac-fix — XCOM: Enemy Within on Apple Silicon Macs, fixed (NX fault storm, x87 under Rosetta, d3d9 freeze).
-#
-# FREE mode (default, no CrossOver needed): downloads athei's free Wine build (pinned sha256), Wine Mono and
-# x87sidecar, creates a Wine prefix with Steam, lets you log in, brings in the game (APFS clone from a CrossOver
-# bottle, or a normal Steam download), verifies it once, and adds play/stop launchers.
-# CROSSOVER mode (--crossover): patches a clone of your own CrossOver's Wine instead (see README).
-#
-# Usage: ./install.sh [options]
-#   --dir DIR            free mode install location (default: ~/Library/Application Support/xcom-mac-fix)
-#   --game-from SRC      free mode game source: auto (default) | download | PATH
-#                          auto:     clone it from a CrossOver bottle that has it, otherwise download via Steam
-#                          download: install it with this Steam (about 20 GB)
-#                          PATH:     a CrossOver bottle, a Steam folder or a Steam library folder that has it
-#   --no-validate        skip the one-time "Verify integrity of game files" after cloning
-#   --crossover          CrossOver mode instead of free mode
-#   --bottle NAME        CrossOver bottle with Steam + XCOM (default: Steam; also the clone source in free mode)
-#   --crossover-app PATH CrossOver.app location (CrossOver mode)
-#   --bottles-dir DIR    CrossOver bottles directory (default: ~/Library/Application Support/CrossOver/Bottles)
-#   --force              CrossOver mode: allow an unverified CrossOver version / unknown ntdll.dll
-#   --dry-run            run every check, print every action, change nothing
-#   --uninstall          remove what this installer created (use with --crossover for CrossOver mode)
-#   --game-config        back up XComEngine.ini and set AmbientOcclusion=True (default: ask)
-#   --no-game-config     skip the game-config step
-#   --no-desktop         don't create the Desktop launchers
-#   --yes                don't ask questions
-#   -h, --help
-#
-# Copyright (c) 2026 Hlbkomer. MIT License (see LICENSE; third-party licences: LICENSE-NOTE.md). No warranty.
-set -u
-umask 022
-
-VERSION="0.5.2"
-STEAM_APPID="200510"                     # XCOM: Enemy Unknown (includes Enemy Within)
-WINE_URL="https://github.com/athei/wine-build/releases/download/cx-26.3.0-6/wine-cx-26.3.0-6-macos-x86_64.tar.xz"
-WINE_SHA="11cb278a82ba8c2e7563c02afd7fb369702ca193b0b3ebfc8db22e771900ce37"
-MONO_URL="https://github.com/wine-mono/wine-mono/releases/download/wine-mono-10.4.1/wine-mono-10.4.1-x86.tar.xz"
-MONO_SHA="a16606ef0724202e6a6848ece6e0cbba64d11e2f11aefe744af1d93c6d9f99bb"
-SIDECAR_URL="https://github.com/athei/x87sidecar/releases/download/v1.7.0/x87sidecar.tar.xz"
-SIDECAR_SHA="b768336e0ad556807156cecd533423285c8ec654f4fdb9c0623124d8b12c0865"
-MTLD3D_URL="https://github.com/athei/mtld3d/releases/download/v0.11.0/mtld3d.tar.xz"   # d3d9 on Metal (zlib), --renderer=mtld3d
-MTLD3D_SHA="c4535f3b4c62dcd880bb5062fdfac3fb74ffc9c316c7110ef444f46b1e324304"
-MTLD3D_XCOM_SHA="03bee1a57ab20c30345501a2bc7aad9f4c8093e01e4e0c7c6b60a695cc48f7a1"
-STEAM_URL="https://cdn.cloudflare.steamstatic.com/client/installer/SteamSetup.exe"   # Valve updates it: not pinned
-XCLICK_SHA="d0d616640daaaba9ff232c138f44f53535dca7681454895cc12c59bfe7c3ff7f"
-FPSBAR_SHA="40c2ebae93cd07eb2fd7085391907f94823f63604b8a2c4d3ac248f05e127b97"   # freewine/bin/fpsbar, built from tools/fpsbar.m
-MARKER="# xcom-mac-fix: generated file"
-OLD_MARKER="# xcom-x87-fix: generated file"
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
-DIR="$HOME/Library/Application Support/xcom-mac-fix"
-GAME_FROM=auto; VALIDATE=1
-BOTTLE="Steam"; CXAPP=""; BOTTLES_DIR="$HOME/Library/Application Support/CrossOver/Bottles"
-DRY=0; MODE=install; FLAVOR=free; GAMECFG=ask; DESKTOP=1; FORCE=0; YES=0
-
-# ---------- helpers (shared with crossover-mode.sh) ----------
-say()  { printf '%s\n' "$*"; }
-info() { printf '  - %s\n' "$*"; }
-warn() { printf '  ! WARNING: %s\n' "$*" >&2; }
-die()  { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
-FAILS=0
-check_fail() {  # in dry-run: record and continue; otherwise abort
-  if [ "$DRY" = 1 ]; then printf '  X CHECK FAILED: %s\n' "$*" >&2; FAILS=$((FAILS+1)); else die "$*"; fi
-}
-# run CMD...: execute (or print in dry-run). Every change to disk goes through run/write_file.
-run() {
-  if [ "$DRY" = 1 ]; then printf '  [dry-run] would run:'; printf ' %q' "$@"; printf '\n'; return 0; fi
-  "$@"
-}
-# Refuse existing symlink components before writing, including dangling links.
-# This protects against planted links, not another process with the same user's privileges.
-check_write_path() {
-  local p="$1"
-  while [ "$p" != / ] && [ "$p" != . ]; do
-    [ ! -L "$p" ] || die "refusing symlink path: $p"
-    p="$(dirname "$p")"
-  done
-  [ ! -d "$1" ] || die "expected a file, found directory: $1"
-}
-write_file() {  # write_file PATH MODE < content
-  local path="$1" mode="$2" tmp
-  check_write_path "$path"
-  if [ "$DRY" = 1 ]; then printf '  [dry-run] would write %s (%s bytes, mode %s)\n' "$path" "$(wc -c | tr -d ' ')" "$mode"; return 0; fi
-  tmp="$(mktemp "$(dirname "$path")/.xcom-write.XXXXXXXX")" || die "cannot create staging file"
-  if ! { cat > "$tmp" && chmod "$mode" "$tmp" && mv -f "$tmp" "$path"; }; then
-    rm -f "$tmp"
-    die "cannot install $path"
-  fi
-}
-# Resolve directory aliases through existing ancestors, including a not-yet-created leaf.
-# Reject dot segments, ambiguous separators and line breaks before any mutation.
-checked_install_dir() {
-  local p="$1" ancestor suffix="" base resolved home_real
-  case "$p" in /*) ;; *) die "install directory must be absolute";; esac
-  while [ "$p" != / ] && [ "${p%/}" != "$p" ]; do p="${p%/}"; done
-  case "/${p#/}/" in */./*|*/../*|*//*|*$'\n'*|*$'\r'*) die "ambiguous install directory: $p";; esac
-  ancestor="$p"
-  while [ ! -d "$ancestor" ]; do
-    [ ! -e "$ancestor" ] && [ ! -L "$ancestor" ] || die "invalid directory: $ancestor"
-    base="$(basename "$ancestor")"; suffix="/$base$suffix"; ancestor="$(dirname "$ancestor")"
-  done
-  resolved="$(cd "$ancestor" && pwd -P)" || die "cannot resolve directory: $p"
-  resolved="${resolved%/}$suffix"; [ -n "$resolved" ] || resolved=/
-  home_real="$(cd "$HOME" && pwd -P)" || die "cannot resolve home directory"
-  case "$resolved" in /|/Applications|/System|/Library|/Users|/Volumes|/private|/private/tmp|/usr|/bin|/sbin|/opt|"$home_real"|"$home_real/Library"|"$home_real/Library/Application Support"|"$home_real/Documents"|"$home_real/Desktop"|"$home_real/Downloads")
-    die "refusing to use $resolved as the install folder";; esac
-  # Also refuse any ancestor of the user's home.
-  case "$home_real/" in "$resolved/"*) die "install directory contains the home directory";; esac
-  printf '%s\n' "$resolved"
-}
-remove_desktop_launcher() {
-  local path="$1"
-  case "$path" in "$DESK_PLAY"|"$DESK_KILL") ;; *) warn "ignoring unexpected launcher path in manifest"; return 0;; esac
-  check_write_path "$path"
-  if [ -f "$path" ] && grep -qF -e "$MARKER" -e "$OLD_MARKER" "$path"; then
-    info "$path"; run rm -f "$path"
-  elif [ -e "$path" ]; then warn "not removing $path (no generated marker)"; fi
-}
-ask_yes() { # ask_yes "question" -> 0 if yes
-  [ "$YES" = 1 ] && return 1
-  [ -t 0 ] || return 1
-  local a; read -r -p "  ? $1 [y/N] " a; case "$a" in [yY]*) return 0;; *) return 1;; esac
-}
-usage() { sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
-esc_re() { printf '%s' "$1" | sed 's/[][\.*^$+?(){}|]/\\&/g'; }
-sha256() { shasum -a 256 "$1" | awk '{print $1}'; }
-# fetch URL FILE [SHA]: download (resumable, retried) and verify
-fetch() {
-  local url="$1" out="$2" want="${3:-}"
-  check_write_path "$out"
-  if [ "$DRY" = 1 ]; then info "[dry-run] would download $url$([ -n "$want" ] && printf ' (sha256 %s…)' "${want:0:12}")"; return 0; fi
-  if [ -n "$want" ] && [ -f "$out" ] && [ "$(sha256 "$out")" = "$want" ]; then info "already downloaded: $(basename "$out")"; return 0; fi
-  curl --proto '=https' --proto-redir '=https' -fL --retry 3 --connect-timeout 20 -C - -o "$out" "$url" || { rm -f "$out"; curl --proto '=https' --proto-redir '=https' -fL --retry 3 --connect-timeout 20 -o "$out" "$url"; } \
-    || die "download failed: $url"
-  if [ -n "$want" ]; then
-    [ "$(sha256 "$out")" = "$want" ] || { rm -f "$out"; die "sha256 mismatch for $(basename "$out") (expected $want); deleted it"; }
-    info "sha256 verified: $(basename "$out")"
-  fi
-}
-# Windows path in a Steam libraryfolders.vdf -> Mac path, through a bottle/prefix's dosdevices
-win2mac() {  # win2mac BOTTLE_DIR 'D:\\Games\\Steam'
-  local p drive rest target
-  p="$(printf '%s' "$2" | sed 's/\\\\/\\/g')"
-  drive="$(printf '%s' "${p%%:*}" | tr '[:upper:]' '[:lower:]')"; rest="${p#*:}"
-  target="$1/dosdevices/$drive:"
-  [ -e "$target" ] || return 1
-  printf '%s%s' "$target" "$(printf '%s' "$rest" | tr '\134' '/')"
-}
-# find_game ROOT: print "<steamapps dir>|<game dir>" for app $STEAM_APPID under a bottle, Steam folder or library
-find_game() {
-  local root="$1" libs="" vdf wp m lib idir
-  for lib in "$root" "$root/drive_c/Program Files (x86)/Steam" "$root/drive_c/Program Files/Steam"; do
-    [ -d "$lib/steamapps" ] || continue
-    libs="$libs
-$lib"
-    for vdf in "$lib/steamapps/libraryfolders.vdf" "$lib/config/libraryfolders.vdf"; do
-      if [ ! -f "$vdf" ] || [ ! -d "$root/dosdevices" ]; then continue; fi
-      while IFS= read -r wp; do
-        [ -n "$wp" ] || continue
-        m="$(win2mac "$root" "$wp")" && libs="$libs
-$m"
-      done <<EOT
-$(sed -n 's/^[[:space:]]*"path"[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' "$vdf")
-EOT
-    done
-  done
-  while IFS= read -r lib; do
-    if [ -z "$lib" ] || [ ! -f "$lib/steamapps/appmanifest_$STEAM_APPID.acf" ]; then continue; fi
-    idir="$(sed -n 's/^[[:space:]]*"installdir"[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' "$lib/steamapps/appmanifest_$STEAM_APPID.acf" | head -1)"
-    if [ -n "$idir" ] && [ -f "$lib/steamapps/common/$idir/XEW/Binaries/Win32/XComEW.exe" ]; then
-      printf '%s|%s\n' "$lib/steamapps" "$lib/steamapps/common/$idir"; return 0
-    fi
-  done <<EOT
-$libs
-EOT
-  return 1
-}
-ini_candidates() {  # XComEngine.ini locations to check, most likely first
-  printf '%s\n' "$HOME/Documents/My Games/XCOM - Enemy Within/XComGame/Config/XComEngine.ini"
-  local d; for d in "$@"; do
-    for c in "$d"/drive_c/users/*/Documents/"My Games/XCOM - Enemy Within/XComGame/Config/XComEngine.ini"; do
-      case "$c" in */users/Public/*) ;; *) [ -f "$c" ] && printf '%s\n' "$c";; esac
-    done
-  done
-}
-# game_config: optional XComEngine.ini backup + AmbientOcclusion=True (AO off crashed at mission start with built-in d3d9)
-game_config() {  # game_config MANIFEST PREFIXDIR...
-  local manifest="$1" INI="" c AO B; shift
-  while IFS= read -r c; do [ -f "$c" ] && { INI="$c"; break; }; done <<EOT
-$(ini_candidates "$@")
-EOT
-  if [ -z "$INI" ]; then info "XComEngine.ini not found yet (created at the first game start). If AmbientOcclusion is off later, turn it on in the game's graphics options."; return 0; fi
-  AO="$(awk '/^\[/{s=($0 ~ /^\[SystemSettings\]/)} s && /^AmbientOcclusion=/{sub(/^AmbientOcclusion=/,""); print; exit}' "$INI" | tr -d '\r')"
-  info "XComEngine.ini: AmbientOcclusion=${AO:-<missing>}"
-  if [ "$AO" = True ]; then info "Ambient Occlusion is on (keep it on); nothing to change"; return 0; fi
-  if [ "$GAMECFG" = ask ]; then
-    if [ "$DRY" = 1 ]; then GAMECFG=no; info "[dry-run] would ask whether to back up XComEngine.ini and set AmbientOcclusion=True"
-    elif ask_yes "Back up XComEngine.ini and set AmbientOcclusion=True (recommended)?"; then GAMECFG=yes; else GAMECFG=no; fi
-  fi
-  [ "$GAMECFG" = yes ] || return 0
-  if [ "$AO" = True ]; then info "already True; nothing to change"; return 0; fi
-  B="$INI.bak-xcom-mac-fix-$(date +%Y%m%d-%H%M%S)"
-  run cp -p "$INI" "$B"
-  run perl -pi -e 'if (/^\[/) { $s = /^\[SystemSettings\]\s*$/ } s/^AmbientOcclusion=.*/AmbientOcclusion=True/ if $s' "$INI"
-  [ "$DRY" = 0 ] && printf 'ini_backup=%s\n' "$B" >> "$manifest"
-  return 0
-}
-system_checks() {
-  local MACOS MAJ
-  MACOS="$(sw_vers -productVersion 2>/dev/null)"; MAJ="${MACOS%%.*}"
-  info "macOS $MACOS"
-  if [ -z "$MAJ" ] || [ "$MAJ" -lt 15 ]; then check_fail "macOS 15 or newer is required (pinned Wine deployment target; only macOS 27 tested)"; fi
-  [ -n "$MAJ" ] && [ "$MAJ" -gt 27 ] && warn "macOS $MAJ is newer than tested (27). Apple said full Rosetta 2 remains through macOS 27; the x87 sidecar may not work."
-  if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; then info "Apple Silicon: yes ($(sysctl -n machdep.cpu.brand_string 2>/dev/null))"
-  else check_fail "Apple Silicon Mac required (this fixes Rosetta 2 behaviour)"; fi
-  if /usr/bin/arch -x86_64 /usr/bin/true 2>/dev/null; then info "Rosetta 2: installed"
-  else check_fail "Rosetta 2 is not installed (run: softwareupdate --install-rosetta)"; fi
-}
-
-# ---------- args ----------
-while [ $# -gt 0 ]; do
+# Install XCOM Mac Fix into its own Mach9 directory. Copyright 2026 Hlbkomer, MIT.
+set -euo pipefail
+VERSION="0.6.0"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+ROOT="$HOME/Library/Application Support/XCOM Mac Fix Mach9"
+WINE_FILE=wine-v0.8.1-macos-arm64.tar.xz
+WINE_URL="https://github.com/athei/mach9/releases/download/v0.8.1/$WINE_FILE"
+WINE_SHA=8919bf14223fe977c82be975122d651f3c5d4e9508d28d2f9ad1a7598b933a25
+MONO_FILE=wine-mono-11.3.0-arm64.msi
+MONO_URL="https://github.com/wine-mono/wine-mono/releases/download/wine-mono-11.3.0/$MONO_FILE"
+MONO_SHA=b0c47d374efaf22cbff76cb10488ac2d1627b067e085aef7acec573884120e0f
+STEAM_URL=https://cdn.fastly.steamstatic.com/client/installer/SteamSetup.exe
+FPSBAR_SHA=6f2a2a09e9c56a0f96647d718c18e75b46da7c9148d277e22c9481b138e30b45
+XCLICK_SHA=d0d616640daaaba9ff232c138f44f53535dca7681454895cc12c59bfe7c3ff7f
+DESKTOP=1
+DRY=0
+CACHE=""
+usage() { echo 'Usage: ./install.sh [--dry-run] [--no-desktop] [--cache DIRECTORY]'; }
+die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
+while [ "$#" -gt 0 ]; do
   case "$1" in
-    --dir) [ $# -ge 2 ] || die "--dir needs a path"; DIR="$2"; shift;;
-    --dir=*) DIR="${1#--dir=}";;
-    --game-from) [ $# -ge 2 ] || die "--game-from needs auto, download or a path"; GAME_FROM="$2"; shift;;
-    --game-from=*) GAME_FROM="${1#--game-from=}";;
-    --no-validate) VALIDATE=0;;
-    --crossover) FLAVOR=crossover;;
-    --crossover-app) [ $# -ge 2 ] || die "--crossover-app needs a path"; CXAPP="$2"; shift;;
-    --crossover-app=*) CXAPP="${1#--crossover-app=}";;
-    --bottle) [ $# -ge 2 ] || die "--bottle needs a name"; BOTTLE="$2"; shift;;
-    --bottle=*) BOTTLE="${1#--bottle=}";;
-    --bottles-dir) [ $# -ge 2 ] || die "--bottles-dir needs a path"; BOTTLES_DIR="$2"; shift;;
-    --bottles-dir=*) BOTTLES_DIR="${1#--bottles-dir=}";;
-    --dry-run|--check) DRY=1;;
-    --uninstall) MODE=uninstall;;
-    --game-config) GAMECFG=yes;;
-    --no-game-config) GAMECFG=no;;
+    --help|-h) usage; exit 0;;
+    --dry-run) DRY=1;;
     --no-desktop) DESKTOP=0;;
-    --force) FORCE=1;;
-    --yes|-y) YES=1;;
-    -h|--help) usage;;
-    *) die "unknown option: $1 (see --help)";;
+    --cache) [ "$#" -gt 1 ] || die '--cache needs a directory'; CACHE="$2"; shift;;
+    *) usage >&2; die "Unknown option $1";;
   esac
   shift
 done
-[ "$(uname -s)" = Darwin ] || die "this installer is for macOS"
-[ "$(id -u)" != 0 ] || die "do not run this with sudo/root; it installs into your user account only"
-
-if [ "$FLAVOR" = crossover ]; then
-  # shellcheck source-path=SCRIPTDIR source=crossover-mode.sh
-  . "$HERE/crossover-mode.sh"
-  exit $?
+check_hash() {
+  local actual
+  actual="$(/usr/bin/shasum -a 256 < "$1")"
+  [ "${actual%% *}" = "$2" ] || die "SHA-256 mismatch: $1"
+}
+fetch() {
+  /usr/bin/curl --fail --location --retry 2 --proto '=https' --proto-redir '=https' \
+    --connect-timeout 20 --max-time 600 --output "$2" "$1"
+}
+pinned_asset() {
+  local name="$1" url="$2" sha="$3" dest="$4"
+  if [ -n "$CACHE" ] && [ -f "$CACHE/$name" ]; then /bin/cp "$CACHE/$name" "$dest"
+  else fetch "$url" "$dest"; fi
+  check_hash "$dest" "$sha"
+}
+[ "$(/usr/bin/uname -m)" = arm64 ] || die 'Apple Silicon is required. Run the installer in a native Terminal session.'
+macos="$(/usr/bin/sw_vers -productVersion)"
+supported=0
+if [[ "$macos" =~ ^[0-9]+\.[0-9]+ ]] && [ "${macos%%.*}" -ge 27 ]; then supported=1; fi
+[ -z "$CACHE" ] || [ -d "$CACHE" ] || die "Cache directory does not exist: $CACHE"
+check_hash "$HERE/mach9/bin/fpsbar" "$FPSBAR_SHA"
+check_hash "$HERE/mach9/bin/xclick.exe" "$XCLICK_SHA"
+[ -f "$HERE/mach9/play.sh" ] && [ -f "$HERE/mach9/env.sh" ] && [ -f "$HERE/mach9/mtlhud-fps.sh" ] || die 'Installer files are incomplete.'
+[ ! -L "$ROOT" ] || die "Installation path is a symlink: $ROOT"
+if [ -e "$ROOT" ]; then
+  [ -f "$ROOT/release-version" ] && [ "$(cat "$ROOT/release-version")" = "$VERSION" ] && [ -x "$ROOT/play.sh" ] || \
+    die "Installation path already exists: $ROOT. Move it aside before installing."
 fi
-# shellcheck source-path=SCRIPTDIR source=free-mode.sh
-. "$HERE/free-mode.sh"
+SHORTCUT="$HOME/Desktop/XCOM Enemy Within (Mach9).command"
+if [ "$DESKTOP" = 1 ] && { [ -L "$SHORTCUT" ] || { [ -e "$SHORTCUT" ] && ! cmp -s "$HERE/mach9/play.command" "$SHORTCUT"; }; }; then
+  die "Desktop shortcut already exists: $SHORTCUT. Use --no-desktop or move it aside."
+fi
+printf 'XCOM Mac Fix %s | Mach9 v0.8.1 | macOS %s\nInstall: %s\n' "$VERSION" "$macos" "$ROOT"
+if [ "$DRY" = 1 ]; then
+  if [ "$supported" = 0 ]; then echo 'This Mac needs macOS 27 or later to install Mach9 v0.8.1.'; fi
+  echo 'Would install the verified ARM64 Mach9 runtime, Wine Mono and Windows Steam in a separate prefix.'
+  echo 'FPS box and CSV logging default to off. Steam installs the game after sign-in.'
+  exit 0
+fi
+[ "$supported" = 1 ] || die 'Mach9 v0.8.1 requires macOS 27 or later. See the legacy release for older versions.'
+umask 077
+if [ ! -e "$ROOT" ]; then
+  parent="$(dirname "$ROOT")"
+  mkdir -p "$parent"
+  stage="$(mktemp -d "$parent/.xcom-mach9.XXXXXXXX")"
+  install_log="$(mktemp "${TMPDIR:-/tmp}/xcom-mach9-install.XXXXXXXX")"
+  cleanup() {
+    local code="${1:-$?}"
+    trap - EXIT
+    if [ "$code" -ne 0 ]; then printf 'Installer diagnostics: %s\n' "$install_log" >&2; fi
+    /bin/rm -rf -- "$stage"
+    exit "$code"
+  }
+  trap cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  log="$install_log"
+  pinned_asset "$WINE_FILE" "$WINE_URL" "$WINE_SHA" "$stage/$WINE_FILE"
+  pinned_asset "$MONO_FILE" "$MONO_URL" "$MONO_SHA" "$stage/$MONO_FILE"
+  fetch "$STEAM_URL" "$stage/SteamSetup.exe"
+  [ "$(/usr/bin/head -c 2 "$stage/SteamSetup.exe")" = MZ ] || die 'Valve download is not a Windows executable.'
+  /usr/bin/tar -xf "$stage/$WINE_FILE" -C "$stage"
+  /usr/bin/codesign --verify --strict "$stage/wine/wine.app" >> "$log" 2>&1 || die 'Mach9 signature verification failed.'
+  /bin/cp -R "$HERE/mach9/bin" "$stage/bin"
+  /bin/cp "$HERE/mach9/"{env.sh,play.sh,mtlhud-fps.sh} "$stage/"
+  # The prefix stays at its final path while Wine creates it. The provisioner
+  # owns this newly created directory until it writes the release marker.
+  mkdir "$ROOT" || die "Install path appeared during setup: $ROOT"
+  owned=1
+  rollback() {
+    local code=$?
+    trap - EXIT
+    if [ "$owned" = 1 ]; then
+      WINEPREFIX="$ROOT/prefix" /usr/bin/timeout 20 "$ROOT/wine/bin/wineserver" -k >> "$log" 2>&1 || true
+      /bin/mv "$ROOT" "$stage/incomplete" || true
+    fi
+    cleanup "$code"
+  }
+  trap rollback EXIT
+  /bin/mv "$stage/"{wine,bin,env.sh,play.sh,mtlhud-fps.sh} "$ROOT/"
+  . "$ROOT/env.sh"
+  echo 'Installing Wine Mono and Windows Steam. You will sign in directly in Steam.'
+  echo 'Steam terms: https://store.steampowered.com/subscriber_agreement/'
+  /usr/bin/timeout 180 "$WINE" msiexec /i "$stage/$MONO_FILE" /qn /norestart >> "$log" 2>&1
+  [ -d "$WINEPREFIX/drive_c/windows/mono/mono-2.0" ] || die 'Wine Mono did not install.'
+  # Wine links these folders to the Mac by default. Keep game Documents in this prefix.
+  for documents in "$WINEPREFIX"/drive_c/users/*/Documents; do
+    if [ -L "$documents" ]; then /bin/rm -- "$documents"; mkdir "$documents"; fi
+  done
+  /usr/bin/timeout 180 "$WINE" "$stage/SteamSetup.exe" /S >> "$log" 2>&1
+  [ -f "$STEAM" ] || die 'Steam installer did not create Steam.exe.'
+  /usr/bin/timeout 20 "$WINESERVER" -k >> "$log" 2>&1
+  /usr/bin/timeout 20 "$WINESERVER" -w >> "$log" 2>&1
+  mkdir "$ROOT/logs"
+  /bin/cp "$log" "$ROOT/logs/install.log"
+  printf '%s\n' "$VERSION" > "$ROOT/release-version"
+  owned=0
+  /bin/rm -- "$install_log"
+  trap cleanup EXIT
+fi
+if [ "$DESKTOP" = 1 ] && [ ! -e "$SHORTCUT" ]; then
+  (set -o noclobber; cat "$HERE/mach9/play.command" > "$SHORTCUT")
+  chmod 755 "$SHORTCUT"
+fi
+printf 'Ready. Open the Mach9 desktop shortcut or run:\n  %q\n' "$ROOT/play.sh"
