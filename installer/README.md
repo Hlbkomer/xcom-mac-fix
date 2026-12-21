@@ -3,9 +3,9 @@
 You need an Apple Silicon Mac, macOS 27 or later, a Steam copy of XCOM: Enemy
 Unknown with Enemy Within, internet access and about 25 GB free.
 
-## Finder preview
+## Mac app
 
-1. Download the DMG from [v0.7.0](https://github.com/Hlbkomer/xcom-mac-fix/releases/tag/v0.7.0).
+1. Download the DMG from [XCOM Mac Fix 0.7](https://github.com/Hlbkomer/xcom-mac-fix/releases/tag/v0.7.0).
 2. Open it and drag **XCOM Mac Fix** to **Applications**. Quit any old copy of
    the app before replacing it.
 3. Open the app and click **Install** on a new setup. When setup finishes,

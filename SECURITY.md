@@ -4,7 +4,7 @@ The installer runs as your account and uses a separate Wine prefix. It checks
 fixed SHA-256 values for the Mach9 runtime, Wine Mono and first-party helper
 binaries, checks the Mach9 app signature, and downloads the mutable Steam
 installer over HTTPS from Valve. The release ZIP includes a checksum manifest.
-The ZIP and Finder preview DMG each have a separate SHA-256 checksum on the
+The ZIP and DMG each have a separate SHA-256 checksum on the
 release page. The published DMG and Finder app use Developer ID signatures.
 The DMG includes Apple’s notarization ticket.
 

@@ -3,7 +3,7 @@
 The project scripts, app source, documentation and FPS helper are [MIT](LICENSE),
 copyright 2026 Hlbkomer. `xclick.c` and its binary are dedicated to the public
 domain under CC0. Build commands are in the corresponding source files.
-The Finder preview uses project-created icon artwork.
+The Mac app uses project-created icon artwork.
 
 The installer downloads the [Mach9 v0.8.1 runtime](https://github.com/athei/mach9/releases/tag/v0.8.1)
 and [Wine Mono 11.3.0 ARM64](https://github.com/wine-mono/wine-mono/releases/tag/wine-mono-11.3.0)
