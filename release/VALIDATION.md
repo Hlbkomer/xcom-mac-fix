@@ -5,31 +5,14 @@
   show that the upstream crossing vertex attribute path ran.
 - Steam verified the game and installed its prerequisites after Wine Mono
   11.3.0 ARM64 was installed. Enemy Within launched through Steam.
-- Two 180-second tactical windows on the same save had normal visuals and
-  clean exits. Median FPS was 105.4 with NVIDIA spoofing and 106.0 with the
-  default Apple adapter. Logs confirm the adapter identities and same map.
-- At 1312×848 windowed with Ambient Occlusion and dynamic shadows enabled,
-  one minute on the same save measured 106.1 FPS median on Mach9 with the
-  Apple adapter and 51.6 on the older daily Wine/Metal setup. The owner
-  confirmed the save match. Camera position was not recorded independently.
-  The setups also differ in graphics overrides and renderer versions.
-- Both fullscreen sessions used 1728×1117 and the default Apple adapter.
-  The renderer log confirms the resolution, refresh rate and VSync state.
-  The owner confirmed High graphics for the VSync-off run. Both game logs
-  record clean exits and both captures had a visible FPS box.
-
-| In-game VSync | Display | Sample span | Samples | Median FPS | Average FPS |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| On | 60 Hz | 23 min 15 sec | 1,370 | 59.9 | 55.3 |
-| Off, High graphics | 120 Hz | 4 min 40 sec | 301 | 100.9 | 102.2 |
-
-The table uses CSV samples from 60 seconds into capture through the end of
-each run. The VSync-on session included tactical missions, headquarters and
-loading. The VSync-off session covered the Meld tutorial mission. Restricting
-both CSVs to capture seconds 60–300 gives 59.9 median and 59.9 average FPS with
-VSync on, and 100.6 median and 100.7 average FPS with VSync off. The different
-scenes and refresh rates prevent attributing the difference to VSync alone.
-The intervening session switched VSync off near the end and is excluded.
+- Tactical checks exercised the upstream short-stride fix and confirmed
+  normal visuals with the default Apple adapter.
+- In the Meld tutorial, the M1 Max recorded **100.9 FPS median and 102.2 FPS
+  average** at 1728×1117 fullscreen, High graphics, in-game VSync off and
+  120 Hz, using the default Apple adapter. The renderer log confirms the
+  resolution, refresh rate and VSync state. The capture spans 4 minutes
+  40 seconds with 301 FPS interval samples after excluding the first minute.
+  The FPS box was visible and the game log records a clean exit.
 
 A clean temporary-home installation verified the downloaded runtime signature,
 installed Wine Mono and Windows Steam, created the Desktop launcher and

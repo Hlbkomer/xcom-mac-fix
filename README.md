@@ -27,15 +27,10 @@ Windows Steam client, then install XCOM: Enemy Unknown with Enemy Within to
 Steam's default library. Open the shortcut again when installation finishes.
 The launcher selects Enemy Within. [Install, migrate saves and troubleshoot](installer/README.md).
 
-On an M1 Max with macOS 27.3, both 1728×1117 fullscreen sessions exited cleanly.
-With in-game VSync off, High settings and the display at 120 Hz, the run
-recorded **100.9 FPS median and 102.2 average** over about 4 minutes 40 seconds.
-The earlier run with VSync on at 60 Hz recorded **59.9 FPS median and 55.3
-average** over about 23 minutes. Both skip the first minute of capture. The
-sessions used different scenes and display refresh rates.
-A separate one-minute, same-save comparison at 1312×848 windowed recorded
-**106.1 FPS median on Mach9 versus 51.6 on the previous Wine/Metal setup**.
-See [validation and limits](release/VALIDATION.md).
+On an M1 Max with macOS 27.3, Mach9 ran the Meld tutorial at **100.9 FPS median
+and 102.2 FPS average** at 1728×1117 fullscreen, High graphics, VSync off and
+120 Hz. The capture spans 4 minutes 40 seconds after skipping the first
+minute. See [validation and limits](release/VALIDATION.md).
 
 The FPS box and session CSV are opt-in. Pass `--hud` for both or `--fps` for
 CSV only. The new installer creates a separate prefix, so existing v0.5.2

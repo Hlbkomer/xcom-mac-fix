@@ -16,24 +16,11 @@ Steam, and install the game in the default library. Open the shortcut again to
 play. Launch with `--hud` to show FPS and write a session CSV, or `--fps` for
 CSV only. Existing installations and local saves can be kept as a fallback.
 
-**Tested** — M1 Max on macOS 27.3 with the default Apple adapter. Two
-1728×1117 fullscreen play sessions recorded the following after skipping the
-first minute of capture:
-
-| In-game VSync | Display | Sample span | Median FPS | Average FPS |
-| --- | ---: | ---: | ---: | ---: |
-| On | 60 Hz | 23 min 15 sec | 59.9 | 55.3 |
-| Off, High graphics | 120 Hz | 4 min 40 sec | 100.9 | 102.2 |
-
-Both sessions exited cleanly. The VSync-on run included tactical missions,
-headquarters and loading. The VSync-off run covered the Meld tutorial mission.
-The different scenes and display refresh rates limit the comparison to the
-observed sessions.
-
-A separate one-minute, same-save comparison at 1312×848 windowed recorded
-**106.1 FPS median on Mach9 versus 51.6 on the prior Wine/Metal setup**. That
-comparison measures both complete setups in one tactical scene. Broader
-hardware and campaign coverage are pending.
+**Tested** — Mach9 recorded **100.9 FPS median and 102.2 FPS average** in the
+Meld tutorial on an M1 Max running macOS 27.3. The game ran at 1728×1117
+fullscreen with High graphics, in-game VSync off, a 120 Hz display and the
+default Apple adapter. The capture spans 4 minutes 40 seconds after skipping
+the first minute. The game exited cleanly.
 
 Thanks to athei and the Mach9, Wine, FEX, Wine Mono and mtld3d contributors.
 The upstream stride fix landed in [mtld3d #1063](https://github.com/athei/mtld3d/pull/1063).
