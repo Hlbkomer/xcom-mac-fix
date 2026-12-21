@@ -16,11 +16,19 @@ Steam, and install the game in the default library. Open the shortcut again to
 play. Launch with `--hud` to show FPS and write a session CSV, or `--fps` for
 CSV only. Existing installations and local saves can be kept as a fallback.
 
-**Tested** — M1 Max on macOS 27.3 with the default Apple adapter. At
-1728×1117 fullscreen on a 60 Hz display with in-game VSync enabled, a normal
-play session recorded **59.9 FPS median and 55.3 FPS average** across
-23 minutes and 15 seconds of samples after the first minute. The session included tactical missions,
-headquarters and loading, and ended cleanly.
+**Tested** — M1 Max on macOS 27.3 with the default Apple adapter. Two
+1728×1117 fullscreen play sessions recorded the following after skipping the
+first minute of capture:
+
+| In-game VSync | Display | Sample span | Median FPS | Average FPS |
+| --- | ---: | ---: | ---: | ---: |
+| On | 60 Hz | 23 min 15 sec | 59.9 | 55.3 |
+| Off, High graphics | 120 Hz | 4 min 40 sec | 100.9 | 102.2 |
+
+Both sessions exited cleanly. The VSync-on run included tactical missions,
+headquarters and loading. The VSync-off run covered the Meld tutorial mission.
+The different scenes and display refresh rates limit the comparison to the
+observed sessions.
 
 A separate one-minute, same-save comparison at 1312×848 windowed recorded
 **106.1 FPS median on Mach9 versus 51.6 on the prior Wine/Metal setup**. That

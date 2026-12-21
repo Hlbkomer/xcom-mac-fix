@@ -27,10 +27,12 @@ Windows Steam client, then install XCOM: Enemy Unknown with Enemy Within to
 Steam's default library. Open the shortcut again when installation finishes.
 The launcher selects Enemy Within. [Install, migrate saves and troubleshoot](installer/README.md).
 
-On an M1 Max with macOS 27.3, a 1728×1117 fullscreen play session on a 60 Hz
-display **with in-game VSync enabled** recorded **59.9 FPS median and 55.3
-average** over about 23 minutes of samples after skipping the first minute.
-It included tactical missions, headquarters and loading.
+On an M1 Max with macOS 27.3, both 1728×1117 fullscreen sessions exited cleanly.
+With in-game VSync off, High settings and the display at 120 Hz, the run
+recorded **100.9 FPS median and 102.2 average** over about 4 minutes 40 seconds.
+The earlier run with VSync on at 60 Hz recorded **59.9 FPS median and 55.3
+average** over about 23 minutes. Both skip the first minute of capture. The
+sessions used different scenes and display refresh rates.
 A separate one-minute, same-save comparison at 1312×848 windowed recorded
 **106.1 FPS median on Mach9 versus 51.6 on the previous Wine/Metal setup**.
 See [validation and limits](release/VALIDATION.md).

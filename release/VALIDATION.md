@@ -13,15 +13,23 @@
   Apple adapter and 51.6 on the older daily Wine/Metal setup. The owner
   confirmed the save match. Camera position was not recorded independently.
   The setups also differ in graphics overrides and renderer versions.
-- The owner played at 1728×1117 fullscreen with a 60 Hz display mode and the
-  default Apple adapter. The owner confirmed in-game VSync was enabled.
-  The renderer log confirms the fullscreen back buffer and a successful reset.
-  The session logged 1,424 FPS samples
-  over 24 minutes and 6 seconds from first to last sample. After trimming the
-  first 60 seconds of capture, 1,370 samples span 23 minutes and 15 seconds,
-  with 59.9 FPS median and 55.3 FPS average. This normal play session includes
-  tactical missions, headquarters and loading. The FPS box was visible and
-  the game log records a clean exit.
+- Both fullscreen sessions used 1728×1117 and the default Apple adapter.
+  The renderer log confirms the resolution, refresh rate and VSync state.
+  The owner confirmed High graphics for the VSync-off run. Both game logs
+  record clean exits and both captures had a visible FPS box.
+
+| In-game VSync | Display | Sample span | Samples | Median FPS | Average FPS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| On | 60 Hz | 23 min 15 sec | 1,370 | 59.9 | 55.3 |
+| Off, High graphics | 120 Hz | 4 min 40 sec | 301 | 100.9 | 102.2 |
+
+The table uses CSV samples from 60 seconds into capture through the end of
+each run. The VSync-on session included tactical missions, headquarters and
+loading. The VSync-off session covered the Meld tutorial mission. Restricting
+both CSVs to capture seconds 60–300 gives 59.9 median and 59.9 average FPS with
+VSync on, and 100.6 median and 100.7 average FPS with VSync off. The different
+scenes and refresh rates prevent attributing the difference to VSync alone.
+The intervening session switched VSync off near the end and is excluded.
 
 A clean temporary-home installation verified the downloaded runtime signature,
 installed Wine Mono and Windows Steam, created the Desktop launcher and
