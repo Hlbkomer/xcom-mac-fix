@@ -14,8 +14,9 @@
   confirmed the save match. Camera position was not recorded independently.
   The setups also differ in graphics overrides and renderer versions.
 - The owner played at 1728×1117 fullscreen with a 60 Hz display mode and the
-  default Apple adapter. The renderer log confirms the fullscreen back buffer
-  and a successful fullscreen reset. The session logged 1,424 FPS samples
+  default Apple adapter. The owner confirmed in-game VSync was enabled.
+  The renderer log confirms the fullscreen back buffer and a successful reset.
+  The session logged 1,424 FPS samples
   over 24 minutes and 6 seconds from first to last sample. After trimming the
   first 60 seconds of capture, 1,370 samples span 23 minutes and 15 seconds,
   with 59.9 FPS median and 55.3 FPS average. This normal play session includes

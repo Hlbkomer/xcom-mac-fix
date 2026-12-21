@@ -1,5 +1,7 @@
 # XCOM Mac Fix
 
+**[Download v0.6.0 — Mach9 prerelease](https://github.com/Hlbkomer/xcom-mac-fix/releases/tag/v0.6.0)**
+
 Play the Steam Windows version of **XCOM: Enemy Within** on Apple Silicon with
 Mach9. Mach9 uses ARM64 Wine and FEX to run the original 32-bit game, and its
 bundled mtld3d draws Direct3D 9 through Metal. The upstream renderer includes
@@ -26,8 +28,9 @@ Steam's default library. Open the shortcut again when installation finishes.
 The launcher selects Enemy Within. [Install, migrate saves and troubleshoot](installer/README.md).
 
 On an M1 Max with macOS 27.3, a 1728×1117 fullscreen play session on a 60 Hz
-display recorded **59.9 FPS median and 55.3 average** over about 23 minutes of
-samples after warm-up. It included tactical missions, headquarters and loading.
+display **with in-game VSync enabled** recorded **59.9 FPS median and 55.3
+average** over about 23 minutes of samples after skipping the first minute.
+It included tactical missions, headquarters and loading.
 A separate one-minute, same-save comparison at 1312×848 windowed recorded
 **106.1 FPS median on Mach9 versus 51.6 on the previous Wine/Metal setup**.
 See [validation and limits](release/VALIDATION.md).

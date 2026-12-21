@@ -17,9 +17,9 @@ play. Launch with `--hud` to show FPS and write a session CSV, or `--fps` for
 CSV only. Existing installations and local saves can be kept as a fallback.
 
 **Tested** — M1 Max on macOS 27.3 with the default Apple adapter. At
-1728×1117 fullscreen on a 60 Hz display, a normal play session recorded
-**59.9 FPS median and 55.3 FPS average** across 23 minutes and 15 seconds of
-samples after the first minute. The session included tactical missions,
+1728×1117 fullscreen on a 60 Hz display with in-game VSync enabled, a normal
+play session recorded **59.9 FPS median and 55.3 FPS average** across
+23 minutes and 15 seconds of samples after the first minute. The session included tactical missions,
 headquarters and loading, and ended cleanly.
 
 A separate one-minute, same-save comparison at 1312×848 windowed recorded
