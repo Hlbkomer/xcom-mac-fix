@@ -19,8 +19,8 @@ The **Finder preview DMG** adds a Mac app with **Install**, **Open Steam** and
 If you already installed the game with the Mach9 build, replace the old app and
 click **Play Enemy Within**. The app reuses your Steam library and saves.
 
-The Finder app is ad hoc signed and has no Apple notarization. Gatekeeper may
-block the app downloaded from GitHub. The **ZIP installer** is also available.
+The Finder app and DMG are Developer ID signed. The GitHub DMG includes
+Apple’s notarization ticket. The **ZIP installer** is also available.
 Extract the ZIP if your browser has left it compressed, then open Terminal in
 the extracted folder and run:
 

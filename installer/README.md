@@ -13,9 +13,9 @@ Unknown with Enemy Within, internet access and about 25 GB free.
    Steam’s default library. Once the files are installed, the app offers **Play
    Enemy Within**.
 
-The preview uses an ad hoc signature and has no Apple notarization. If
-Gatekeeper blocks the download, use the ZIP installer below. See
-[Apple’s guidance on opening downloaded apps](https://support.apple.com/en-us/102445).
+The GitHub DMG includes Apple’s notarization ticket. The DMG and app both
+use Developer ID signatures. Use the latest download from the release page
+if you have an earlier copy of the preview.
 
 ## ZIP installer
 

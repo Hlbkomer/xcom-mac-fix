@@ -12,8 +12,8 @@ remains available as a separate download.
 
 **Finder preview DMG** — Drag **XCOM Mac Fix** to **Applications**. On a
 fresh setup, click **Install**, then **Open Steam** to sign in and install
-the game. The app is ad hoc signed and has no Apple notarization. Gatekeeper
-may block it after download.
+the game. The DMG and app use Developer ID signatures, and the DMG includes
+Apple’s notarization ticket.
 
 **ZIP installer** — Extract the ZIP and run `./install.sh` from its
 `installer` folder. This updates the v0.6.0 Desktop launcher in place. On a
