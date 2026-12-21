@@ -1,75 +1,99 @@
 # Install and play
 
-Requires an Apple Silicon Mac, macOS 27 or later, a Steam copy of XCOM: Enemy
-Unknown with Enemy Within and about 25 GB free. Run from a native Terminal
-session. The installer uses macOS command-line tools and ships the two small
-launcher helpers, so setup needs neither a Python installation nor a compiler.
+You need an Apple Silicon Mac, macOS 27 or later, a Steam copy of XCOM: Enemy
+Unknown with Enemy Within, internet access and about 25 GB free.
+
+## Finder preview
+
+1. Download the DMG from [v0.7.0](https://github.com/Hlbkomer/xcom-mac-fix/releases/tag/v0.7.0).
+2. Open it and drag **XCOM Mac Fix** to **Applications**. Quit any old copy of
+   the app before replacing it.
+3. Open the app and click **Install** on a new setup. When setup finishes,
+   click **Open Steam**, sign in, and install the game and expansion using
+   Steam’s default library. Once the files are installed, the app offers **Play
+   Enemy Within**.
+
+The preview uses an ad hoc signature and has no Apple notarization. If
+Gatekeeper blocks the download, use the ZIP installer below. See
+[Apple’s guidance on opening downloaded apps](https://support.apple.com/en-us/102445).
+
+## ZIP installer
+
+Download and extract `xcom-mac-fix-0.7.0.zip`. Safari may extract it
+automatically. If you have the original ZIP and want to verify it, download
+the matching checksum and run `shasum -a 256 -c xcom-mac-fix-0.7.0.zip.sha256`
+from the folder containing both files. The DMG has its own `.sha256` file.
+
+In Terminal, enter the extracted `xcom-mac-fix-0.7.0/installer` folder and run:
 
 ```sh
-./install.sh --dry-run
 ./install.sh
 ```
 
-The installer downloads official Mach9 v0.8.1, Wine Mono 11.3.0 and Valve's
-Windows Steam installer. It creates a new prefix in:
+Open **XCOM Enemy Within (Mach9).command** from the Desktop to sign in, install
+the game and play. The installer uses macOS tools and includes its launcher
+helpers. Use `--dry-run` to check the installation paths or `--no-desktop` to
+skip creating the Desktop shortcut.
 
-```text
-~/Library/Application Support/XCOM Mac Fix Mach9
-```
+## Upgrades and gameplay
 
-Open **XCOM Enemy Within (Mach9).command** from the Desktop. Steam opens for
-first-time sign-in. Install XCOM: Enemy Unknown and its Enemy Within expansion
-using the default library. Open the launcher again when Steam has finished. It
-starts the Steam copy and selects Enemy Within in the game's launcher. If the
-game's launcher stays open, select **Enemy Within** in its window.
+The app and ZIP installer both use
+`~/Library/Application Support/XCOM Mac Fix Mach9`. A v0.6.0 Mach9 installation
+keeps its existing Steam library, saves and runtime. Replacing the Finder app
+uses the updated launcher in the bundle. Running the ZIP installer updates the
+installed launcher used by the Desktop shortcut.
 
-Keep the Terminal launcher open while playing. Quit through the game menu. If
-this session opened Steam, it gives Steam time to sync and requests shutdown.
-Close any remaining Wine Steam client before switching to another runtime.
+Keep the app window or Terminal launcher open during play. If the game’s
+launcher stays open, select **Enemy Within** in its window. Quit through the
+game menu. When the launcher opened Steam for the session, it gives Steam
+time to sync and requests shutdown.
 
-Use the game's Video options for fullscreen. 1728×1117 fullscreen was verified
-on the test Mac. Keep Ambient Occlusion enabled to reproduce the tested setup.
-The installed game uses the Apple adapter by default.
+Use the game’s Video options for fullscreen. The tested settings were
+1728×1117 fullscreen, High graphics, Ambient Occlusion on, VSync off and 120 Hz
+with the default Apple adapter. [Validation record](../release/VALIDATION.md).
 
-## FPS counter and CSV
+## FPS counter and logs
 
-Both are off for a fresh installation. From Terminal:
+FPS capture defaults to off. Select **Show FPS and save a CSV during play** in
+the app to turn on both for future launches. From Terminal, use:
 
 ```sh
 "$HOME/Library/Application Support/XCOM Mac Fix Mach9/play.sh" --hud
 ```
 
-Use `--fps` for CSV without the box. Session files are in the installation's
-`logs/` folder. CSV contains timestamped FPS interval samples. Each game launch
-gets its own folder, and you can remove older session folders after exiting.
+Use `--fps` for CSV only. The installation’s `logs/` directory holds one
+folder per launch, including the game’s renderer log and, when selected, the
+FPS CSV. **Open Log** in the Finder app opens its latest setup or launch log.
 
-## Existing installations and saves
+## Save migration and removal
 
-The old Wine/Metal, CrossOver, and v0.5.2 installations can stay alongside this
-one. Install the game in the new Steam library, then restore from Steam Cloud
-if it has the saves you want. Check the timestamps before resolving a cloud
-conflict. To copy saves manually, exit both Steam clients, back up both save
-folders and copy the files from the old `SaveData` directory into the new one.
-In Finder, open the Mach9 installation folder and navigate to:
+The older Wine/Metal, CrossOver and v0.5.2 installations use separate
+libraries. Use Steam Cloud to restore your saves in the Mach9 Steam client.
+Check timestamps before resolving any cloud conflict.
+
+For manual migration, exit both Steam clients and back up both save folders.
+Open the Mach9 installation folder in Finder and look under:
 
 ```text
 prefix/drive_c/users/<your macOS username>/Documents/My Games/XCOM - Enemy Within/XComGame/SaveData
 ```
 
-Create `SaveData` if needed after the first game launch. On the old free Wine
-setup the saves usually live under `~/Documents/My Games/XCOM - Enemy Within/`.
-The installer keeps the new Windows Documents directory inside its prefix.
+If needed, create `SaveData` after the first launch. Old free Wine saves
+usually live under `~/Documents/My Games/XCOM - Enemy Within/`.
 
-## Troubleshooting and removal
+To uninstall, exit the game and Steam, back up your saves, then move the
+installation folder, app and Desktop shortcut to the Trash as applicable.
+The installation folder contains the downloaded game and local saves.
 
-- To open just the Windows Steam client, run the launcher with `--steam`.
-- If Steam returns to Play, use **Properties → Installed Files → Verify integrity
-  of game files**. Confirm that Enemy Within is installed under DLC. Release
-  v0.6.0 installs Wine Mono because the XCOM launcher needs it.
-- If Steam opens in another Wine setup, exit that client before launching Mach9.
-- For a setup check without starting Wine, use `play.sh --check`.
-- `install.sh --no-desktop` installs without creating a shortcut.
-- To remove v0.6.0, exit its game and Steam, back up local saves, then move the
-  Mach9 installation folder and its Desktop shortcut to the Trash.
+## Troubleshooting
 
-See the [technical notes](TECHNICAL.md) and [validation record](../release/VALIDATION.md).
+- Exit other Wine or CrossOver sessions before using Mach9.
+- Use **Open Steam** in the app or `play.sh --steam` from Terminal to open
+  Windows Steam for repair or sign-in.
+- If Steam returns to Play, confirm Enemy Within is installed under DLC and use
+  **Properties → Installed Files → Verify integrity of game files**.
+- Use `play.sh --check` to check installed files without opening Wine.
+- When reporting an issue, share the relevant log lines with private
+  information removed. [Reporting guide](../SECURITY.md).
+
+See the [technical notes](TECHNICAL.md) for runtime details.

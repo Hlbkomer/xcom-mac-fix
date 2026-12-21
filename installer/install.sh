@@ -1,7 +1,7 @@
 #!/bin/bash
 # Install XCOM Mac Fix into its own Mach9 directory. Copyright 2026 Hlbkomer, MIT.
 set -euo pipefail
-VERSION="0.6.0"
+VERSION="0.7.0"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT="$HOME/Library/Application Support/XCOM Mac Fix Mach9"
 WINE_FILE=wine-v0.8.1-macos-arm64.tar.xz
@@ -52,8 +52,11 @@ check_hash "$HERE/mach9/bin/fpsbar" "$FPSBAR_SHA"
 check_hash "$HERE/mach9/bin/xclick.exe" "$XCLICK_SHA"
 [ -f "$HERE/mach9/play.sh" ] && [ -f "$HERE/mach9/env.sh" ] && [ -f "$HERE/mach9/mtlhud-fps.sh" ] || die 'Installer files are incomplete.'
 [ ! -L "$ROOT" ] || die "Installation path is a symlink: $ROOT"
+installed_version=''
 if [ -e "$ROOT" ]; then
-  [ -f "$ROOT/release-version" ] && [ "$(cat "$ROOT/release-version")" = "$VERSION" ] && [ -x "$ROOT/play.sh" ] || \
+  if [ -f "$ROOT/release-version" ]; then installed_version="$(cat "$ROOT/release-version")"; fi
+  { [ "$installed_version" = 0.6.0 ] || [ "$installed_version" = "$VERSION" ]; } &&
+    [ -x "$ROOT/play.sh" ] && [ -f "$ROOT/env.sh" ] && [ -x "$ROOT/wine/bin/wine" ] || \
     die "Installation path already exists: $ROOT. Move it aside before installing."
 fi
 SHORTCUT="$HOME/Desktop/XCOM Enemy Within (Mach9).command"
@@ -63,13 +66,17 @@ fi
 printf 'XCOM Mac Fix %s | Mach9 v0.8.1 | macOS %s\nInstall: %s\n' "$VERSION" "$macos" "$ROOT"
 if [ "$DRY" = 1 ]; then
   if [ "$supported" = 0 ]; then echo 'This Mac needs macOS 27 or later to install Mach9 v0.8.1.'; fi
-  echo 'Would install the verified ARM64 Mach9 runtime, Wine Mono and Windows Steam in a separate prefix.'
+  if [ -n "$installed_version" ]; then
+    echo 'Would update the launcher and keep the existing Mach9 runtime and Steam library.'
+  else
+    echo 'Would install the verified ARM64 Mach9 runtime, Wine Mono and Windows Steam in a separate prefix.'
+  fi
   echo 'FPS box and CSV logging default to off. Steam installs the game after sign-in.'
   exit 0
 fi
 [ "$supported" = 1 ] || die 'Mach9 v0.8.1 requires macOS 27 or later. See the legacy release for older versions.'
 umask 077
-if [ ! -e "$ROOT" ]; then
+if [ -z "$installed_version" ]; then
   parent="$(dirname "$ROOT")"
   mkdir -p "$parent"
   stage="$(mktemp -d "$parent/.xcom-mach9.XXXXXXXX")"
@@ -127,6 +134,15 @@ if [ ! -e "$ROOT" ]; then
   owned=0
   /bin/rm -- "$install_log"
   trap cleanup EXIT
+elif ! cmp -s "$HERE/mach9/play.sh" "$ROOT/play.sh" || [ "$installed_version" != "$VERSION" ]; then
+  # Update in place without touching Steam, saves, or the running Wine runtime.
+  stage="$(mktemp -d "$ROOT/.launcher-update.XXXXXXXX")"
+  trap '/bin/rm -rf -- "$stage"' EXIT
+  /usr/bin/install -m 755 "$HERE/mach9/play.sh" "$stage/play.sh"
+  printf '%s\n' "$VERSION" > "$stage/release-version"
+  /bin/mv -f -- "$stage/play.sh" "$ROOT/play.sh"
+  /bin/mv -f -- "$stage/release-version" "$ROOT/release-version"
+  echo 'Launcher updated. Your existing Steam library is ready to use.'
 fi
 if [ "$DESKTOP" = 1 ] && [ ! -e "$SHORTCUT" ]; then
   (set -o noclobber; cat "$HERE/mach9/play.command" > "$SHORTCUT")

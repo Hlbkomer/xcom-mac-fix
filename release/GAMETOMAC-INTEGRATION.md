@@ -1,6 +1,6 @@
 # Launcher integration
 
-The v0.6.0 recipe uses the [Mach9 v0.8.1 ARM64 runtime](https://github.com/athei/mach9/releases/tag/v0.8.1)
+The v0.7.0 recipe uses the [Mach9 v0.8.1 ARM64 runtime](https://github.com/athei/mach9/releases/tag/v0.8.1)
 with its stock mtld3d v0.19.1. Use a dedicated Wine prefix on Apple Silicon with
 macOS 27 or later. Install Wine Mono 11.3.0 ARM64 for XCOM's managed launcher,
 then install the user's game through Windows Steam (app 200510). Use the default

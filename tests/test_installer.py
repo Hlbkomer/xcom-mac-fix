@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -10,6 +11,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / 'installer/install.sh'
+VERSION = re.search(r'^VERSION="([^"]+)"', INSTALL.read_text(), re.M)[1]
 
 
 def run(home, *args):
@@ -62,6 +64,37 @@ class InstallerTests(unittest.TestCase):
         self.assertIn('SHA-256 mismatch', result.stderr)
         self.assertFalse(self.install_root.exists())
 
+    def test_upgrade_v060_reuses_existing_prefix(self):
+        wine = self.install_root / 'wine/bin/wine'
+        wine.parent.mkdir(parents=True)
+        wine.write_text('#!/bin/bash\nexit 99\n')
+        wine.chmod(0o755)
+        launcher = self.install_root / 'play.sh'
+        launcher.write_text('#!/bin/bash\nexit 99\n')
+        launcher.chmod(0o755)
+        (self.install_root / 'env.sh').touch()
+        marker = self.install_root / 'release-version'
+        marker.write_text('0.6.0\n')
+        save = self.install_root / 'prefix/save'
+        save.parent.mkdir()
+        save.write_bytes(b'keep')
+        args = ('bash', INSTALL, '--no-desktop')
+        dry_run = run(self.home, *args, '--dry-run')
+        self.assertEqual(dry_run.returncode, 0, dry_run.stderr)
+        self.assertEqual(marker.read_text().strip(), '0.6.0')
+        macos = subprocess.check_output(['/usr/bin/sw_vers', '-productVersion'], text=True)
+        if int(macos.split('.')[0]) < 27:
+            return
+        for _ in range(2):
+            update = run(self.home, *args)
+            self.assertEqual(update.returncode, 0, update.stderr)
+            self.assertEqual(launcher.read_bytes(), (ROOT / 'installer/mach9/play.sh').read_bytes())
+            self.assertTrue(os.access(launcher, os.X_OK))
+            self.assertEqual(marker.read_text().strip(), VERSION)
+            self.assertEqual(save.read_bytes(), b'keep')
+        self.assertEqual(wine.read_text(), '#!/bin/bash\nexit 99\n')
+        self.assertFalse(list(self.install_root.glob('.launcher-update.*')))
+
     def test_release_allowlist_excludes_old_runtime_and_private_payload(self):
         names = json.loads((ROOT / 'PUBLIC-FILES.json').read_text())
         self.assertIn('installer/mach9/play.sh', names)
@@ -71,12 +104,15 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse(any(name.lower().endswith(('.dll', '.msi')) for name in names))
 
     def test_archive_has_executable_launcher_when_built(self):
-        path = ROOT / 'release/xcom-mac-fix-0.6.0.zip'
+        prefix = f'xcom-mac-fix-{VERSION}'
+        path = ROOT / 'release' / f'{prefix}.zip'
         if not path.is_file():
             self.skipTest('release zip has not been built')
         with zipfile.ZipFile(path) as archive:
-            info = archive.getinfo('xcom-mac-fix-0.6.0/installer/mach9/play.sh')
-            self.assertTrue(info.external_attr >> 16 & 0o111)
+            for name in ('installer/mach9/play.sh', 'mac-app/build.sh'):
+                with self.subTest(name=name):
+                    info = archive.getinfo(f'{prefix}/{name}')
+                    self.assertTrue(info.external_attr >> 16 & 0o111)
 
 
 if __name__ == '__main__':

@@ -6,7 +6,7 @@ implements D3D9 on Metal. XCOM remains the original Windows executable.
 
 The [upstream vertex-stream fix](https://github.com/athei/mtld3d/pull/1063)
 has been in mtld3d since v0.12.0. It fetches crossing attributes through a
-separate GPU buffer binding at the original stride. The v0.6.0 installer uses
+separate GPU buffer binding at the original stride. The installer uses
 Mach9's renderer as shipped. The default Apple identity worked in both the
 focused check and the tactical session. Coverage for other missions is open.
 
@@ -18,6 +18,23 @@ XCOM's launcher window. A per-game Mach9 compatibility rule selects mtld3d and
 adds Metal HUD logging only when capture is requested. The Mac FPS helper
 converts HUD intervals into a box and CSV.
 
+The Finder app uses its bundled launcher with the installed Mach9
+environment. This lets users replace the app and continue using the same
+Steam prefix. The ZIP installer also updates the Desktop launcher's script
+in place on a v0.6.0 installation. An open Steam session can reuse its last
+successful sign-in. A cold start waits for Steam to finish signing in.
+
 Build instructions for `fpsbar` and `xclick.exe` are in their source files
 under `tools/`. The release archive contains both source files and the checked
 binaries. The installer checks their hashes before using them.
+
+To build the Finder app on Apple Silicon with the macOS 27 SDK, run the
+following from the source checkout. The build verifies the extracted archive
+against its file checksum manifest and uses its installer payload.
+
+```sh
+mac-app/build.sh /path/to/xcom-mac-fix-0.7.0 /path/to/new-build-directory
+```
+
+The output contains the ad hoc signed app and a Swift build cache. Package
+the app with an Applications alias for a DMG.

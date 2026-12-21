@@ -1,7 +1,17 @@
 #!/bin/bash
 # Start the Steam copy of Enemy Within with Mach9. MIT.
 set -euo pipefail
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/env.sh"
+launcher_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+# The Finder app supplies its updated launcher while reusing the installed prefix.
+if [ "${1:-}" = --install-root ]; then
+  if [ "$#" -lt 2 ] || [ ! -f "$2/env.sh" ]; then
+    printf 'Error: The Mach9 installation is missing its environment file.\n' >&2
+    exit 1
+  fi
+  launcher_dir="$2"
+  shift 2
+fi
+. "$launcher_dir/env.sh"
 FPS=0
 HUD=0
 STEAM_ONLY=0
@@ -44,7 +54,8 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-servers="$(/bin/ps -axo comm= | /usr/bin/awk '$0 ~ /(^|\/)wineserver$/ { sub(/^ +/, ""); print }')"
+processes="$(/bin/ps -axww -o comm=)"
+servers="$(/usr/bin/awk '/(^|\/)wineserver$/ { sub(/^ +/, ""); print }' <<< "$processes")"
 physical_server="$(cd "$ROOT/wine/bin" && pwd -P)/wineserver"
 while IFS= read -r server; do
   [ -n "$server" ] || continue
@@ -53,7 +64,21 @@ while IFS= read -r server; do
   [ "$(cd "$(dirname "$server")" && pwd -P)/wineserver" = "$physical_server" ] || die 'Another Wine server is active.'
 done <<< "$servers"
 steam_running() {
-  /bin/ps -axo comm= | /usr/bin/awk -v steam="$STEAM" '{ sub(/^ +/, ""); if (tolower($0) == tolower(steam)) found=1 } END { exit !found }'
+  /usr/bin/awk -v steam="$STEAM" -v server="$servers" '
+    {
+      sub(/^ +/, "")
+      path = tolower($0)
+      if (path == tolower(steam)) found = 1
+      gsub(/\\/, "/", path)
+      if (server != "" && path == "c:/program files (x86)/steam/steam.exe") found = 1
+    }
+    END { exit !found }
+  ' <<< "$processes"
+}
+steam_login_state() {
+  local offset="$1"
+  [ -f "$login_log" ] || return 0
+  tail -c +"$((offset+1))" "$login_log" | awk '/SetLoginState:/ {sub(/.*SetLoginState: /, ""); sub(/ .*/, ""); state=$0} END {print state}'
 }
 game_running() {
   local trace pid args
@@ -79,7 +104,13 @@ log="$session/launch.log"
 started=0
 login_log="$STEAM_DIR/logs/steamui_login.txt"
 login_offset=0
-if ! steam_running; then
+if steam_running; then
+  printf 'Using the open Steam session.\n'
+elif [ "$STEAM_ONLY" = 0 ] && [ -n "$servers" ] && [ "$(steam_login_state 0)" = Success ]; then
+  # Steam may have a generic Wine process name. Deliver the request through
+  # Steam itself without waiting for a second sign-in in this prefix.
+  printf 'Sending the launch request through the active Mach9 session.\n'
+else
   if [ -f "$login_log" ]; then login_offset="$(stat -f %z "$login_log")"; fi
   printf 'Opening Windows Steam. Sign in directly in its window if asked.\n'
   (cd "$STEAM_DIR" && exec /usr/bin/nohup "$WINE" "$STEAM") >> "$log" 2>&1 < /dev/null &
@@ -90,18 +121,13 @@ if [ "$STEAM_ONLY" = 1 ] || [ ! -f "$STEAM_DIR/steamapps/appmanifest_$APP_ID.acf
   exit 0
 fi
 printf 'XCOM: Enemy Within | Mach9 | session logs: %s\n' "$session"
-if [ "$STEAM_ONLY" = 0 ]; then
-  ready=0
-  for ((attempt=0; attempt<300; attempt++)); do
-    if [ -f "$login_log" ]; then
-      [ "$(stat -f %z "$login_log")" -ge "$login_offset" ] || login_offset=0
-      state="$(tail -c +"$((login_offset+1))" "$login_log" | awk '/SetLoginState:/ {sub(/.*SetLoginState: /, ""); sub(/ .*/, ""); state=$0} END {print state}')"
-      if [ "$state" = Success ]; then ready=1; break; fi
-    fi
-    sleep 1
-  done
-  [ "$ready" = 1 ] || die "Steam sign-in did not finish. Check Steam, then retry. Log: $log"
-fi
+ready=0
+for ((attempt=0; attempt<300; attempt++)); do
+  if [ -f "$login_log" ] && [ "$(stat -f %z "$login_log")" -lt "$login_offset" ]; then login_offset=0; fi
+  if [ "$(steam_login_state "$login_offset")" = Success ]; then ready=1; break; fi
+  sleep 1
+done
+[ "$ready" = 1 ] || die "Steam sign-in did not finish. Check Steam, then retry. Log: $log"
 # Match only renderer files created after this Steam launch request.
 marker="$session/start"
 touch "$marker"

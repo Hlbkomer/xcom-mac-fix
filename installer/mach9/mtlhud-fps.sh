@@ -1,6 +1,6 @@
 #!/bin/bash
-# FPS source for the Metal renderer (mtld3d): Wine's "+fps" trace exists only in wined3d, so play.sh
-# --renderer=mtld3d runs the game with Apple's Metal Performance HUD logging (MTL_HUD_LOG_ENABLED=1). About once
+# FPS source for the Metal renderer (mtld3d): play.sh --fps and --hud
+# enable Apple's Metal Performance HUD logging (MTL_HUD_LOG_ENABLED=1). About once
 # per second the HUD logs "metal-HUD: <first frame number>,<memory>,<memory>,<per-frame times...>" (subsystem
 # com.apple.metal.hud). macOS redacts the per-frame part as <private>, so this script uses the public frame
 # counter: fps = frames between two lines / seconds between their log timestamps. It appends wined3d-style lines
