@@ -40,6 +40,7 @@ private final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let action = NSButton(title: "Install", target: nil, action: nil)
     private let steam = NSButton(title: "Open Steam", target: nil, action: nil)
     private let openLog = NSButton(title: "Open Log", target: nil, action: nil)
+    private let retina = NSButton(checkboxWithTitle: "Retina Mode", target: nil, action: nil)
     private let fps = NSButton(checkboxWithTitle: "Show FPS and save a CSV during play", target: nil, action: nil)
     private let progress = NSProgressIndicator()
     private var process: Process?
@@ -63,6 +64,10 @@ private final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         openLog.bezelStyle = .rounded
         openLog.target = self
         openLog.action = #selector(showLog)
+        retina.state = UserDefaults.standard.bool(forKey: "retinaMode") ? .on : .off
+        retina.target = self
+        retina.action = #selector(saveRetinaPreference)
+        retina.toolTip = "Makes higher resolutions available in the game. Exit Windows Steam before changing modes."
         fps.state = UserDefaults.standard.bool(forKey: "captureFPS") ? .on : .off
         fps.target = self
         fps.action = #selector(saveFPSPreference)
@@ -75,7 +80,11 @@ private final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         activity.spacing = 8
         let buttons = NSStackView(views: [action, steam, NSView(), openLog])
         buttons.spacing = 8
-        let contents = NSStackView(views: [title, descriptionLabel, fps, activity, buttons])
+        let options = NSStackView(views: [retina, fps])
+        options.orientation = .vertical
+        options.alignment = .leading
+        options.spacing = 8
+        let contents = NSStackView(views: [title, descriptionLabel, options, activity, buttons])
         contents.orientation = .vertical
         contents.alignment = .leading
         contents.spacing = 17
@@ -91,7 +100,7 @@ private final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             activity.widthAnchor.constraint(equalTo: contents.widthAnchor),
             buttons.widthAnchor.constraint(equalTo: contents.widthAnchor),
         ])
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 525, height: 265),
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 525, height: 300),
                           styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         window.title = "XCOM Mac Fix"
         window.contentView = view
@@ -155,6 +164,7 @@ private final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         action.isEnabled = supported && !busy
         steam.isHidden = stage != .play
         steam.isEnabled = supported && !busy
+        retina.isEnabled = supported && !busy
         fps.isEnabled = supported && !busy
         openLog.isEnabled = lastLog != nil
         if !supported { status.stringValue = "This version needs macOS 27 or later." }
@@ -162,6 +172,10 @@ private final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc private func saveFPSPreference() {
         UserDefaults.standard.set(fps.state == .on, forKey: "captureFPS")
+    }
+
+    @objc private func saveRetinaPreference() {
+        UserDefaults.standard.set(retina.state == .on, forKey: "retinaMode")
     }
 
     @objc private func showLog() {
@@ -202,7 +216,9 @@ private final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             status.stringValue = "This copy of XCOM Mac Fix is missing its launcher."
             return
         }
-        run(script, arguments: ["--install-root", setup.root.path] + arguments, message: message, onSuccess: onSuccess)
+        let retinaArgument = retina.state == .on ? "--retina" : "--no-retina"
+        let launchArguments = ["--install-root", setup.root.path, retinaArgument] + arguments
+        run(script, arguments: launchArguments, message: message, onSuccess: onSuccess)
     }
 
     private func run(_ script: URL, arguments: [String], message: String, onSuccess: @escaping @MainActor () -> Void) {
@@ -229,8 +245,14 @@ private final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     guard let self else { return }
                     self.process = nil
                     self.progress.stopAnimation(nil)
-                    if code == 0 { onSuccess() }
-                    else { self.status.stringValue = "This step stopped (code \(code)). Open Log for details." }
+                    switch code {
+                    case 0:
+                        onSuccess()
+                    case 75:
+                        self.status.stringValue = "Choose Steam → Exit in Windows Steam, then try again to change Retina Mode."
+                    default:
+                        self.status.stringValue = "This step stopped (code \(code)). Open Log for details."
+                    }
                     self.refresh()
                 }
             }

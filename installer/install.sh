@@ -1,7 +1,7 @@
 #!/bin/bash
 # Install XCOM Mac Fix into its own Mach9 directory. Copyright 2026 Hlbkomer, MIT.
 set -euo pipefail
-VERSION="0.7.0"
+VERSION="0.8.0"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT="$HOME/Library/Application Support/XCOM Mac Fix Mach9"
 WINE_FILE=wine-v0.8.1-macos-arm64.tar.xz
@@ -55,8 +55,11 @@ check_hash "$HERE/mach9/bin/xclick.exe" "$XCLICK_SHA"
 installed_version=''
 if [ -e "$ROOT" ]; then
   if [ -f "$ROOT/release-version" ]; then installed_version="$(cat "$ROOT/release-version")"; fi
-  { [ "$installed_version" = 0.6.0 ] || [ "$installed_version" = "$VERSION" ]; } &&
-    [ -x "$ROOT/play.sh" ] && [ -f "$ROOT/env.sh" ] && [ -x "$ROOT/wine/bin/wine" ] || \
+  case "$installed_version" in
+    0.6.0|0.7.0|"$VERSION") ;;
+    *) die "Installation path already exists: $ROOT. Move it aside before installing.";;
+  esac
+  [ -x "$ROOT/play.sh" ] && [ -f "$ROOT/env.sh" ] && [ -x "$ROOT/wine/bin/wine" ] || \
     die "Installation path already exists: $ROOT. Move it aside before installing."
 fi
 SHORTCUT="$HOME/Desktop/XCOM Enemy Within (Mach9).command"
@@ -71,7 +74,7 @@ if [ "$DRY" = 1 ]; then
   else
     echo 'Would install the verified ARM64 Mach9 runtime, Wine Mono and Windows Steam in a separate prefix.'
   fi
-  echo 'FPS box and CSV logging default to off. Steam installs the game after sign-in.'
+  echo 'Retina Mode, the FPS box and CSV logging default to off on a new installation.'
   exit 0
 fi
 [ "$supported" = 1 ] || die 'Mach9 v0.8.1 requires macOS 27 or later. See the legacy release for older versions.'

@@ -1,13 +1,13 @@
 # XCOM Mac Fix
 
-**[Download XCOM Mac Fix 0.7](https://github.com/Hlbkomer/xcom-mac-fix/releases/tag/v0.7.0)**
+**[Download XCOM Mac Fix 0.8](https://github.com/Hlbkomer/xcom-mac-fix/releases/tag/v0.8.0)**
 
 Play the Steam Windows version of **XCOM: Enemy Within** on Apple Silicon with
 Mach9. Mach9 uses ARM64 Wine and FEX to run the original 32-bit game, and its
 bundled mtld3d draws Direct3D 9 through Metal. The upstream renderer includes
 the fix for XCOM's fog edges and movement highlights.
 
-**0.7 is a prerelease for Apple Silicon on macOS 27 or later.** You need a
+**0.8 is a prerelease for Apple Silicon on macOS 27 or later.** You need a
 Steam account that owns XCOM: Enemy Unknown and the Enemy Within expansion,
 an internet connection and about 25 GB of free space. For older macOS, see the
 [Rosetta v0.5.2 release](https://github.com/Hlbkomer/xcom-mac-fix/releases/tag/v0.5.2).
@@ -35,10 +35,14 @@ shortcut again to play. [Installation, checksums and troubleshooting](installer/
 
 ## Performance
 
-With the same Mach9 runtime, an M1 Max on macOS 27.3 ran the Meld tutorial at **100.9 FPS median
+Enable **Retina Mode** in the app to make higher resolutions available, then
+select your resolution in **Options → Video**. A short playtest at
+**3456×2234 fullscreen** on a 16-inch M1 Max recorded **54.0 FPS median**
+with VSync off and the display at 60 Hz. The UI and mouse clicks worked.
+
+A separate Meld tutorial run on the same Mac recorded **100.9 FPS median
 and 102.2 FPS average** at 1728×1117 fullscreen, High graphics, VSync off and
-120 Hz. The capture spans 4 minutes 40 seconds after skipping the first
-minute. See [validation and limits](release/VALIDATION.md).
+120 Hz. See [test details and limits](release/VALIDATION.md).
 
 The FPS box and session CSV are opt-in. Use the app checkbox, or pass `--hud`
 for both and `--fps` for CSV only from Terminal. [Release notes](release/RELEASE-NOTES.md).

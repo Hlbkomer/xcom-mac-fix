@@ -64,7 +64,7 @@ class InstallerTests(unittest.TestCase):
         self.assertIn('SHA-256 mismatch', result.stderr)
         self.assertFalse(self.install_root.exists())
 
-    def test_upgrade_v060_reuses_existing_prefix(self):
+    def test_upgrade_reuses_existing_prefix(self):
         wine = self.install_root / 'wine/bin/wine'
         wine.parent.mkdir(parents=True)
         wine.write_text('#!/bin/bash\nexit 99\n')
@@ -74,24 +74,27 @@ class InstallerTests(unittest.TestCase):
         launcher.chmod(0o755)
         (self.install_root / 'env.sh').touch()
         marker = self.install_root / 'release-version'
-        marker.write_text('0.6.0\n')
         save = self.install_root / 'prefix/save'
         save.parent.mkdir()
         save.write_bytes(b'keep')
         args = ('bash', INSTALL, '--no-desktop')
-        dry_run = run(self.home, *args, '--dry-run')
-        self.assertEqual(dry_run.returncode, 0, dry_run.stderr)
-        self.assertEqual(marker.read_text().strip(), '0.6.0')
         macos = subprocess.check_output(['/usr/bin/sw_vers', '-productVersion'], text=True)
-        if int(macos.split('.')[0]) < 27:
-            return
-        for _ in range(2):
-            update = run(self.home, *args)
-            self.assertEqual(update.returncode, 0, update.stderr)
-            self.assertEqual(launcher.read_bytes(), (ROOT / 'installer/mach9/play.sh').read_bytes())
-            self.assertTrue(os.access(launcher, os.X_OK))
-            self.assertEqual(marker.read_text().strip(), VERSION)
-            self.assertEqual(save.read_bytes(), b'keep')
+        for previous in ('0.6.0', '0.7.0', VERSION):
+            with self.subTest(previous=previous):
+                marker.write_text(previous + '\n')
+                launcher.write_text('#!/bin/bash\nexit 99\n')
+                dry_run = run(self.home, *args, '--dry-run')
+                self.assertEqual(dry_run.returncode, 0, dry_run.stderr)
+                self.assertEqual(marker.read_text().strip(), previous)
+                if int(macos.split('.')[0]) < 27:
+                    continue
+                for _ in range(2):
+                    update = run(self.home, *args)
+                    self.assertEqual(update.returncode, 0, update.stderr)
+                    self.assertEqual(launcher.read_bytes(), (ROOT / 'installer/mach9/play.sh').read_bytes())
+                    self.assertTrue(os.access(launcher, os.X_OK))
+                    self.assertEqual(marker.read_text().strip(), VERSION)
+                    self.assertEqual(save.read_bytes(), b'keep')
         self.assertEqual(wine.read_text(), '#!/bin/bash\nexit 99\n')
         self.assertFalse(list(self.install_root.glob('.launcher-update.*')))
 
@@ -102,6 +105,20 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse(any(name.startswith(('installer/vendor/', 'installer/freewine/', 'experiments/'))
                              for name in names))
         self.assertFalse(any(name.lower().endswith(('.dll', '.msi')) for name in names))
+
+    def test_metal_startup_is_independent_of_renderer_version(self):
+        source = (ROOT / 'installer/mach9/play.sh').read_text()
+        detector = re.search(r'^metal_initialized\(\) \{\n.*?^\}', source, re.M | re.S)[0]
+        log = self.home / 'renderer.log'
+        for version in ('0.19.1', '0.20.0'):
+            frontend = f'[INFO mtld3d::d3d9] d3d9.dll v{version} build loaded at 0x771a0000 as i686\n'
+            backend = f'[INFO mtld3d::unix] mtld3d.so v{version} build initialized as aarch64\n'
+            for contents, expected in ((backend + frontend, 0), (frontend, 1),
+                                       (backend, 1), (frontend + backend.replace('aarch64', 'i686'), 1)):
+                with self.subTest(version=version, log=contents):
+                    log.write_text(contents)
+                    result = run(self.home, '/bin/bash', '-c', detector + '\nmetal_initialized "$1"', 'bash', log)
+                    self.assertEqual(result.returncode, expected, result.stderr)
 
     def test_archive_has_executable_launcher_when_built(self):
         prefix = f'xcom-mac-fix-{VERSION}'

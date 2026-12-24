@@ -16,13 +16,16 @@ FPS=0
 HUD=0
 STEAM_ONLY=0
 CHECK=0
+RETINA=''
 usage() {
   cat <<'HELP'
-Usage: play.sh [--hud | --fps] [--steam | --check]
-  --hud     Show the FPS box and write a session CSV.
-  --fps     Write a session CSV.
-  --steam   Open this installation's Steam for sign-in, install or repair.
-  --check   Check installed files without opening Wine.
+Usage: play.sh [--hud | --fps] [--retina | --no-retina] [--steam | --check]
+  --hud        Show the FPS box and write a session CSV.
+  --fps        Write a session CSV.
+  --retina     Enable Retina Mode in this installation's Wine prefix.
+  --no-retina  Disable Retina Mode in this installation's Wine prefix.
+  --steam      Open this installation's Steam for sign-in, install or repair.
+  --check      Check installed files without opening Wine.
 HELP
 }
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
@@ -31,6 +34,8 @@ for arg in "$@"; do
     --help|-h) usage; exit 0;;
     --hud) HUD=1; FPS=1;;
     --fps) FPS=1;;
+    --retina) RETINA=y;;
+    --no-retina) RETINA=n;;
     --steam) STEAM_ONLY=1;;
     --check) CHECK=1;;
     *) usage >&2; die "Unknown option $arg";;
@@ -54,15 +59,19 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-processes="$(/bin/ps -axww -o comm=)"
-servers="$(/usr/bin/awk '/(^|\/)wineserver$/ { sub(/^ +/, ""); print }' <<< "$processes")"
 physical_server="$(cd "$ROOT/wine/bin" && pwd -P)/wineserver"
-while IFS= read -r server; do
-  [ -n "$server" ] || continue
-  case "$server" in "$ROOT/wine/"*) ;; *) die 'Quit the other Wine or CrossOver session before starting Mach9.';; esac
-  # Check the resolved executable, including the path's possible dot segments.
-  [ "$(cd "$(dirname "$server")" && pwd -P)/wineserver" = "$physical_server" ] || die 'Another Wine server is active.'
-done <<< "$servers"
+scan_wine_sessions() {
+  local server
+  processes="$(/bin/ps -axww -o comm=)"
+  servers="$(/usr/bin/awk '/(^|\/)wineserver$/ { sub(/^ +/, ""); print }' <<< "$processes")"
+  while IFS= read -r server; do
+    [ -n "$server" ] || continue
+    case "$server" in "$ROOT/wine/"*) ;; *) die 'Quit the other Wine or CrossOver session before starting Mach9.';; esac
+    # Check the resolved executable, including the path's possible dot segments.
+    [ "$(cd "$(dirname "$server")" && pwd -P)/wineserver" = "$physical_server" ] || die 'Another Wine server is active.'
+  done <<< "$servers"
+}
+scan_wine_sessions
 steam_running() {
   /usr/bin/awk -v steam="$STEAM" -v server="$servers" '
     {
@@ -92,15 +101,54 @@ game_running() {
   return 1
 }
 game_running && die 'Enemy Within is already running.'
+
+retina_enabled() {
+  /usr/bin/awk '
+    /^\[/ { section = (tolower($0) ~ /^\[software\\\\wine\\\\mac driver\]/) }
+    section && tolower($0) ~ /^"retinamode"="[yt1]/ { enabled = 1 }
+    END { print (enabled ? "y" : "n") }
+  ' "$WINEPREFIX/user.reg"
+}
+
+metal_initialized() {
+  # Require both the D3D9 frontend and the native mtld3d backend, regardless
+  # of the renderer version installed in this prefix's Mach9 runtime.
+  /usr/bin/awk '
+    /mtld3d::d3d9\] d3d9\.dll v[0-9][^[:space:]]* .*loaded at / { d3d9 = 1 }
+    /mtld3d::unix\] mtld3d\.so v[0-9][^[:space:]]* .*initialized as aarch64([[:space:]]|$)/ { metal = 1 }
+    d3d9 && metal { exit }
+    END { exit !(d3d9 && metal) }
+  ' "$1"
+}
+
+mkdir -p "$ROOT/logs"
+session="$(mktemp -d "$ROOT/logs/$(date +%Y%m%d-%H%M%S).XXXXXX")"
+log="$session/launch.log"
+if [ -n "$RETINA" ]; then
+  installed_retina="$(retina_enabled)" || die 'Could not read the Mach9 Retina setting.'
+  if [ "$RETINA" != "$installed_retina" ]; then
+    # Wine reads RetinaMode once per prefix session. Let a client that is
+    # already shutting down finish, and leave an open Steam session alone.
+    if ! /usr/bin/timeout 5 "$WINESERVER" -w >> "$log" 2>&1; then
+      printf 'Exit Windows Steam and retry to change Retina Mode.\n' >&2
+      exit 75
+    fi
+    /usr/bin/timeout 30 "$WINE" reg add 'HKCU\Software\Wine\Mac Driver' /v RetinaMode /t REG_SZ /d "$RETINA" /f >> "$log" 2>&1 ||
+      die "Could not set Retina Mode. Log: $log"
+    /usr/bin/timeout 20 "$WINESERVER" -w >> "$log" 2>&1 ||
+      die "Wine did not finish applying Retina Mode. Log: $log"
+    [ "$(retina_enabled)" = "$RETINA" ] || die "Could not verify the Retina setting. Log: $log"
+    scan_wine_sessions
+  fi
+  if [ "$RETINA" = y ]; then printf 'Retina Mode enabled. Select the desired resolution in the game.\n'
+  else printf 'Retina Mode disabled.\n'; fi
+fi
 RULES_TMP="$(mktemp "$ROOT/.compatdb.XXXXXXXX")"
 printf '%s' 'exe=XComEW.exe;d3d9=mtld3d' > "$RULES_TMP"
 if [ "$FPS" = 1 ]; then printf '%s' ';env=MTL_HUD_ENABLED=1;env=MTL_HUD_LOG_ENABLED=1;env=MTL_HUD_OPACITY=0' >> "$RULES_TMP"; fi
 printf '\n' >> "$RULES_TMP"
 /bin/mv -f -- "$RULES_TMP" "$WINE_COMPATDB_FILE"
 RULES_TMP=''
-mkdir -p "$ROOT/logs"
-session="$(mktemp -d "$ROOT/logs/$(date +%Y%m%d-%H%M%S).XXXXXX")"
-log="$session/launch.log"
 started=0
 login_log="$STEAM_DIR/logs/steamui_login.txt"
 login_offset=0
@@ -140,7 +188,7 @@ for ((attempt=0; attempt<120; attempt++)); do
     [ -f "$candidate" ] && [ "$candidate" -nt "$marker" ] || continue
     id="${candidate##*-}"; id="${id%.log}"
     [[ "$id" =~ ^[0-9]+$ ]] || continue
-    grep -q 'd3d9.dll v0.19.1' "$candidate" && grep -q 'initialized as aarch64' "$candidate" || continue
+    metal_initialized "$candidate" || continue
     if ! kill -0 "$id" 2>/dev/null; then
       /bin/cp "$candidate" "$session/renderer.log"
       die "Enemy Within initialized Metal and exited. See $session."
@@ -149,7 +197,7 @@ for ((attempt=0; attempt<120; attempt++)); do
   done
   sleep 1
 done
-[ -n "$pid" ] || die "Enemy Within did not initialize Metal. Check Steam or verify the game files. Log: $log"
+[ -n "$pid" ] || die "The launcher could not confirm Enemy Within's Metal startup. Log: $log"
 if [ "$FPS" = 1 ]; then
   trace="$session/metal-hud.log"
   : > "$trace"

@@ -5,7 +5,7 @@ Unknown with Enemy Within, internet access and about 25 GB free.
 
 ## Mac app
 
-1. Download the DMG from [XCOM Mac Fix 0.7](https://github.com/Hlbkomer/xcom-mac-fix/releases/tag/v0.7.0).
+1. Download the DMG from [XCOM Mac Fix 0.8](https://github.com/Hlbkomer/xcom-mac-fix/releases/tag/v0.8.0).
 2. Open it and drag **XCOM Mac Fix** to **Applications**. Quit any old copy of
    the app before replacing it.
 3. Open the app and click **Install** on a new setup. When setup finishes,
@@ -14,17 +14,16 @@ Unknown with Enemy Within, internet access and about 25 GB free.
    Enemy Within**.
 
 The GitHub DMG includes Apple’s notarization ticket. The DMG and app both
-use Developer ID signatures. Use the latest download from the release page
-if you have an earlier copy of the preview.
+use Developer ID signatures.
 
 ## ZIP installer
 
-Download and extract `xcom-mac-fix-0.7.0.zip`. Safari may extract it
+Download and extract `xcom-mac-fix-0.8.0.zip`. Safari may extract it
 automatically. If you have the original ZIP and want to verify it, download
-the matching checksum and run `shasum -a 256 -c xcom-mac-fix-0.7.0.zip.sha256`
+the matching checksum and run `shasum -a 256 -c xcom-mac-fix-0.8.0.zip.sha256`
 from the folder containing both files. The DMG has its own `.sha256` file.
 
-In Terminal, enter the extracted `xcom-mac-fix-0.7.0/installer` folder and run:
+In Terminal, enter the extracted `xcom-mac-fix-0.8.0/installer` folder and run:
 
 ```sh
 ./install.sh
@@ -38,8 +37,8 @@ skip creating the Desktop shortcut.
 ## Upgrades and gameplay
 
 The app and ZIP installer both use
-`~/Library/Application Support/XCOM Mac Fix Mach9`. A v0.6.0 Mach9 installation
-keeps its existing Steam library, saves and runtime. Replacing the Finder app
+`~/Library/Application Support/XCOM Mac Fix Mach9`. Upgrading from 0.6 or
+0.7 keeps the existing Steam library, saves and runtime. Replacing the Mac app
 uses the updated launcher in the bundle. Running the ZIP installer updates the
 installed launcher used by the Desktop shortcut.
 
@@ -51,6 +50,19 @@ time to sync and requests shutdown.
 Use the game’s Video options for fullscreen. The tested settings were
 1728×1117 fullscreen, High graphics, Ambient Occlusion on, VSync off and 120 Hz
 with the default Apple adapter. [Validation record](../release/VALIDATION.md).
+
+## Retina Mode
+
+Retina Mode is off by default. Turn on **Retina Mode** in the app, then
+launch the game and select the higher fullscreen resolution
+under **Options → Video**. On the tested 16-inch MacBook Pro, this was
+**3456×2234**. Exit Windows Steam from **Steam → Exit** before applying
+a different mode to a running Steam session.
+
+The app remembers your choice. Before switching it off, select your usual
+lower resolution in the game to restore your previous video setup. The
+Terminal launcher accepts `--retina` and `--no-retina`. A launch without
+either flag uses the prefix’s current setting.
 
 ## FPS counter and logs
 

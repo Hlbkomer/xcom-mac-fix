@@ -1,6 +1,6 @@
-# v0.7.0 validation
+# 0.8 validation
 
-## Finder app
+## 0.7 Mac app baseline
 
 - On the M1 Max test Mac with macOS 27.3, the tester installed the local
   preview and played through Steam. With the updated app, **Play Enemy
@@ -15,9 +15,31 @@
   SHA-256 file. Its stapled Apple ticket validated, and Gatekeeper accepted
   the DMG. Gatekeeper also accepted the app mounted from the verified DMG.
 
+## Native Retina test
+
+On the 16-inch M1 Max MacBook Pro, Mach9 v0.8.1 and mtld3d v0.19.1
+successfully changed the fullscreen D3D9 back buffer from 1728×1117 to
+**3456×2234** with Wine Retina Mode enabled. The tester reported that the
+game looked great and that the UI and mouse clicks worked correctly.
+The game exited with code 0.
+
+At native resolution with VSync off on the 60 Hz display, a 33-sample
+segment recorded **54.0 FPS median and 55.4 FPS average**. This was a
+short playtest with different display settings from the 120 Hz benchmark.
+The run used the standalone Retina test launcher. The app checkbox was
+tested with simulated Wine sessions. Enabling Retina through the checkbox
+still awaits an end-to-end playtest.
+
+A later app test with Retina Mode off ran at 1728×1117 on mtld3d 0.20.0
+and exited with code 0. The game launched successfully, but the launcher
+reported a timeout because its renderer check required mtld3d 0.19.1. The
+updated check recognizes the Direct3D 9 and native ARM64 Metal startup
+messages on both versions. It also passes against the actual 0.20.0 log
+from the affected run.
+
 ## Mach9 performance and compatibility
 
-These v0.6.0 results apply to the pinned runtime also shipped by v0.7.0.
+These 0.6 results apply to the Mach9 runtime also pinned by 0.8.
 
 - M1 Max, macOS 27.3, Mach9 v0.8.1 and bundled mtld3d v0.19.1. The focused
   i386 short-stride test passed with both adapter settings. The tactical logs
