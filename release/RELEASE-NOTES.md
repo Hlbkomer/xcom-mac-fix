@@ -23,12 +23,14 @@ installs use Mach9 v0.8.1. The FPS box and CSV capture are opt-in.
 
 ## Tested
 
-A 16-inch M1 Max MacBook Pro ran at **3456×2234 fullscreen** in the standalone
-Retina test. The UI and mouse clicks worked. The 60 Hz VSync-off segment
-recorded **54.0 FPS median and 55.4 FPS average** across 33 samples. A separate
-1728×1117 VSync-off run at 120 Hz recorded **100.9 FPS median and 102.2 FPS
-average** in the Meld tutorial. The runs used different settings and were
-recorded as separate sessions. [Validation details](https://github.com/Hlbkomer/xcom-mac-fix/blob/v0.8.0/release/VALIDATION.md).
+The 0.8 Mac app enabled Retina Mode and ran at **3456×2234 fullscreen**
+on a 16-inch M1 Max MacBook Pro with mtld3d 0.20.0. The game exited with
+code 0, Steam Cloud synced, and Steam shut down.
+
+An earlier native-resolution run at 60 Hz with VSync off recorded **54.0 FPS
+median and 55.4 FPS average** across 33 samples. The UI and mouse clicks
+worked in that test. The 1728×1117 VSync-off run at 120 Hz recorded **100.9
+FPS median and 102.2 FPS average** in the Meld tutorial. [Validation details](https://github.com/Hlbkomer/xcom-mac-fix/blob/v0.8.0/release/VALIDATION.md).
 
 Thanks to athei and the Mach9, Wine, FEX, Wine Mono and mtld3d contributors.
 The upstream stride fix landed in [mtld3d #1063](https://github.com/athei/mtld3d/pull/1063).

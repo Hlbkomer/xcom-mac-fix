@@ -1,5 +1,15 @@
 # 0.8 validation
 
+## 0.8 Mac app playtest
+
+- On a 16-inch M1 Max MacBook Pro with macOS 27.3.1, the app enabled
+  Retina Mode and started Windows Steam. Enemy Within initialized mtld3d
+  0.20.0 on ARM64 and successfully recreated its Direct3D 9 back buffer
+  at **3456×2234 fullscreen**. The renderer logged full render scale,
+  a 120 Hz display, and VSync on. The tester reported that it worked great.
+- Steam recorded exit code 0 and completed its Cloud upload before the
+  launcher closed Steam. The app saved the renderer log. FPS capture was off.
+
 ## 0.7 Mac app baseline
 
 - On the M1 Max test Mac with macOS 27.3, the tester installed the local
@@ -26,9 +36,8 @@ The game exited with code 0.
 At native resolution with VSync off on the 60 Hz display, a 33-sample
 segment recorded **54.0 FPS median and 55.4 FPS average**. This was a
 short playtest with different display settings from the 120 Hz benchmark.
-The run used the standalone Retina test launcher. The app checkbox was
-tested with simulated Wine sessions. Enabling Retina through the checkbox
-still awaits an end-to-end playtest.
+The run used the standalone Retina test launcher. The later 0.8 app playtest
+above verified the checkbox through a full session.
 
 A later app test with Retina Mode off ran at 1728×1117 on mtld3d 0.20.0
 and exited with code 0. The game launched successfully, but the launcher
